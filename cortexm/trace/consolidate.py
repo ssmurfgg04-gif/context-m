@@ -421,3 +421,23 @@ def auto_supersede_contradictions(store, user_id: str | None = None,
                 (now_s, fid))
         store.conn.commit()
     return len(to_supersede)
+
+
+def sweep_expired_kv(store, dry_run: bool = False) -> int:
+    """Purge expired fact:* keys from the kv table."""
+    import json as _j
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc)
+    expired_keys = []
+    for k, v in store.conn.execute("SELECT k, v FROM kv WHERE k LIKE 'fact:%'").fetchall():
+        try:
+            exp = _j.loads(v).get("expires_at")
+            if exp and datetime.fromisoformat(exp.replace("Z", "+00:00")) < now:
+                expired_keys.append(k)
+        except Exception:
+            pass
+    if not dry_run and expired_keys:
+        for k in expired_keys:
+            store.conn.execute("DELETE FROM kv WHERE k=?", (k,))
+        store.conn.commit()
+    return len(expired_keys)

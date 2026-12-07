@@ -1093,6 +1093,13 @@ class Memory:
                                        run_fade=run_fade,
                                        run_tmt=run_tmt,
                                        run_cognition=run_cognition)
+            from cortexm.trace.consolidate import (
+                auto_supersede_contradictions, sweep_expired_kv)
+            out["contradictions_superseded"] = auto_supersede_contradictions(
+                self.store, user_id=kwargs.get("user_id"),
+                dry_run=kwargs.get("dry_run", False))
+            out["expired_kv_purged"] = sweep_expired_kv(
+                self.store, dry_run=kwargs.get("dry_run", False))
         # v0.6.8: wiki-as-truth — human-ownable markdown export on
         # every consolidate when wiki_dir is configured. Best-effort:
         # never break consolidation on an export failure.

@@ -235,6 +235,7 @@ class TraceStore:
             #                       (SIGKILL) at full speed; FULL additionally
             #                       survives OS/power loss at fsync cost.
             self.conn.execute("PRAGMA journal_mode=WAL")
+            self.conn.execute("PRAGMA busy_timeout=5000")
             self.conn.execute(
                 "PRAGMA synchronous="
                 + ("FULL" if str(wal_sync).lower() == "full" else "NORMAL"))

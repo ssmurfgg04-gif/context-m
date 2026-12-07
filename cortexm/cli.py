@@ -286,6 +286,20 @@ def main(argv=None) -> int:
     p.add_argument("--user-id", default="default")
     p.add_argument("--run-id", default=None)
 
+    p = sub.add_parser("watch-md", help="two-way live polling sync with a markdown dir")
+    p.add_argument("dir", help="markdown directory to watch")
+    p.add_argument("--db", default=None)
+    p.add_argument("--user-id", default="default")
+    p.add_argument("--interval", type=float, default=2.0)
+
+    p = sub.add_parser("ingest", help="ingest a document, PDF, or transcript (.txt/.md/.pdf/.srt/.vtt)")
+    p.add_argument("path", help="file or directory to ingest")
+    p.add_argument("--db", default=None)
+    p.add_argument("--user-id", default="default")
+
+    p = sub.add_parser("hooks-install", help="install zero-config session hooks for opencode|claude|cursor")
+    p.add_argument("--target", required=True, choices=["opencode", "claude", "cursor"])
+
     args = ap.parse_args(argv)
     if not args.cmd:
         ap.print_help()
@@ -298,6 +312,38 @@ def main(argv=None) -> int:
         else:
             from cortexm.mcp.server import serve
             serve(args.db)
+        return 0
+
+    if args.cmd == "watch-md":
+        from cortexm.api.memory import Memory
+        from cortexm.markdown_io import watch_markdown
+        m = Memory(_cfg_from_args(args))
+        watch_markdown(m, args.dir, user_id=args.user_id, interval_s=args.interval)
+        return 0
+
+    if args.cmd == "ingest":
+        from cortexm.api.memory import Memory
+        from cortexm.bridge.ingest import ingest_path
+        m = Memory(_cfg_from_args(args))
+        print(json.dumps(ingest_path(m, args.path, user_id=args.user_id), indent=2))
+        return 0
+
+    if args.cmd == "hooks-install":
+        from pathlib import Path as _P
+        import shutil as _sh
+        src_dir = _P(__file__).resolve().parent.parent / "examples" / "hooks"
+        if args.target == "opencode":
+            dst = _P.home() / ".config" / "opencode" / "cortexm-hooks.json"
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            _sh.copy2(src_dir / "opencode-hooks.json", dst)
+            print(f"Installed OpenCode hooks -> {dst}")
+        elif args.target == "claude":
+            dst = _P.home() / ".claude" / "cortexm-hooks.json"
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            _sh.copy2(src_dir / "claude-code-hooks.json", dst)
+            print(f"Installed Claude Code hooks -> {dst}")
+        else:
+            print((src_dir / "cursor-hooks.md").read_text())
         return 0
 
     if args.cmd == "serve-rest":

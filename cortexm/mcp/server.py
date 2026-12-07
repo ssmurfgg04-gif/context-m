@@ -711,6 +711,21 @@ TOOLS = [
             "required": ["root_dir"],
         },
     },
+    {
+        "name": "contextm_code_search",
+        "description": "Search indexed AST code symbols, classes, functions, "
+                       "and imports.",
+        "annotations": {"readOnlyHint": True},
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string"},
+                "user_id": {"type": "string", "default": "code"},
+                "limit": {"type": "integer", "default": 15},
+            },
+            "required": ["query"],
+        },
+    },
 ]
 
 _CORE_TOOLS = {
@@ -1199,6 +1214,11 @@ class MCPServer:
                     user_id=args.get("user_id", "code"),
                     max_files=int(args.get("max_files", 200)))
                 text = json.dumps(out, indent=1, default=str)
+            elif name == "contextm_code_search":
+                out = m.search(args.get("query", ""),
+                               user_id=args.get("user_id", "code"),
+                               limit=int(args.get("limit", 15)))
+                text = out["context_block"]
 
             else:
                 return {"content": [{"type": "text",
@@ -1717,7 +1737,17 @@ def serve_http(db_path: str | None = None, host: str = "127.0.0.1",
     lock = threading.Lock()
 
     class _Handler(BaseHTTPRequestHandler):
+        def _authorized(self) -> bool:
+            tok = os.environ.get("CORTEXM_MCP_TOKEN", "").strip()
+            if not tok:
+                return True
+            return self.headers.get("Authorization", "") == f"Bearer {tok}"
+
         def do_GET(self):
+            if not self._authorized():
+                self.send_response(401)
+                self.end_headers()
+                return
             if self.path == "/health":
                 body = json.dumps({"ok": True, "tools": len(TOOLS)}).encode()
                 self.send_response(200)
@@ -1725,10 +1755,22 @@ def serve_http(db_path: str | None = None, host: str = "127.0.0.1",
                 self.end_headers()
                 self.wfile.write(body)
                 return
+            if self.path == "/sse":
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Cache-Control", "no-cache")
+                self.end_headers()
+                self.wfile.write(b"event: endpoint\ndata: /mcp\n\n")
+                self.wfile.flush()
+                return
             self.send_response(404)
             self.end_headers()
 
         def do_POST(self):
+            if not self._authorized():
+                self.send_response(401)
+                self.end_headers()
+                return
             if self.path != "/mcp":
                 self.send_response(404)
                 self.end_headers()
