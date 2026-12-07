@@ -1,0 +1,6 @@
+{
+  "hooks": {
+    "session.created": "cortexm preload --db ~/.config/opencode/cortexm.db --user-id default --n 20",
+    "session.idle": "cortexm consolidate --db ~/.config/opencode/cortexm.db --user-id default"
+  }
+}

@@ -42,8 +42,11 @@ def main(argv=None) -> int:
                     version=f"cortexm {__version__}")
     sub = ap.add_subparsers(dest="cmd")
 
-    p = sub.add_parser("serve", help="run the MCP server on stdio")
+    p = sub.add_parser("serve", help="run the MCP server (stdio or http)")
     p.add_argument("--db", default=None)
+    p.add_argument("--transport", default="stdio", choices=["stdio", "http"])
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=8765)
 
     p = sub.add_parser("serve-rest", help="run the REST API server (HTTP)")
     p.add_argument("--db", default=None)
@@ -289,8 +292,12 @@ def main(argv=None) -> int:
         return 0
 
     if args.cmd == "serve":
-        from cortexm.mcp.server import serve
-        serve(args.db)
+        if getattr(args, "transport", "stdio") == "http":
+            from cortexm.mcp.server import serve_http
+            serve_http(args.db, host=args.host, port=args.port)
+        else:
+            from cortexm.mcp.server import serve
+            serve(args.db)
         return 0
 
     if args.cmd == "serve-rest":

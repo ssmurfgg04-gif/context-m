@@ -377,3 +377,47 @@ def consolidation_report(store, since: str | None = None) -> dict:
 
 
 __all__ = ["consolidate", "consolidation_report"]
+
+
+_SINGLE_VALUED_RELATIONS = {
+    "lives_in", "works_at", "role", "title", "editor", "location", "occupation"
+}
+
+
+def auto_supersede_contradictions(store, user_id: str | None = None,
+                                  dry_run: bool = False) -> int:
+    """Set valid_to and deactivate older active facts when a newer active
+    fact has a different value for the same (user_id, subject, relation)
+    on single-valued relations.
+    """
+    from collections import defaultdict
+    from datetime import datetime, timezone
+
+    where = "is_active=1 AND quarantined=0"
+    args: tuple = ()
+    if user_id is not None:
+        where += " AND user_id=?"
+        args = (user_id,)
+    rows = store.conn.execute(
+        f"SELECT id, user_id, subject, relation, value, tx_from FROM facts "
+        f"WHERE {where} ORDER BY tx_from DESC", args).fetchall()
+
+    seen: dict[tuple[str, str, str], str] = {}
+    to_supersede: list[str] = []
+    for fid, uid, subj, rel, val, _tx in rows:
+        if rel not in _SINGLE_VALUED_RELATIONS:
+            continue
+        key = (uid, subj, rel)
+        if key not in seen:
+            seen[key] = val
+        elif seen[key] != val:
+            to_supersede.append(fid)
+
+    if not dry_run and to_supersede:
+        now_s = datetime.now(timezone.utc).isoformat()[:10]
+        for fid in to_supersede:
+            store.conn.execute(
+                "UPDATE facts SET is_active=0, valid_to=COALESCE(valid_to, ?) WHERE id=?",
+                (now_s, fid))
+        store.conn.commit()
+    return len(to_supersede)

@@ -301,8 +301,26 @@ class Memory:
         facts = sorted(facts,
                        key=lambda f: str(getattr(f, "tx_from", "") or ""),
                        reverse=True)[:n]
-        lines = [f"## Preloaded memory (top {len(facts)} recent facts, "
-                 f"user={user_id})"]
+        lines = []
+        try:
+            core_rows = self.store.conn.execute(
+                "SELECT k, v FROM kv WHERE k LIKE ?",
+                (f"core:{user_id}:%",)).fetchall()
+            if core_rows:
+                import json as _j
+                lines.append(f"## Core Memory (user={user_id})")
+                for k, v in core_rows:
+                    blk = k.split(":", 2)[2]
+                    try:
+                        content = _j.loads(v).get("content", v)
+                    except Exception:
+                        content = v
+                    lines.append(f"- [{blk}] {content}")
+                lines.append("")
+        except Exception:
+            pass
+        lines.append(f"## Preloaded memory (top {len(facts)} recent facts, "
+                     f"user={user_id})")
         for f in facts:
             lines.append(f"- {f.subject} | {f.relation} | {f.value}  "
                          f"(conf={float(getattr(f, 'confidence', 0.0) or 0.0):.2f})")

@@ -308,3 +308,35 @@ def import_markdown(memory, *, in_dir: str | os.PathLike,
 
     memory.reader.invalidate_caches()
     return stats
+
+
+def watch_markdown(memory, md_dir, *, user_id: str | None = None,
+                   interval_s: float = 2.0, max_ticks: int | None = None) -> dict:
+    """Two-way live polling sync between Trace and a Markdown directory.
+
+    Exports initial state if md_dir is empty, then polls mtimes every
+    ``interval_s`` seconds and runs ``import_markdown(..., strategy='upsert')``
+    whenever any .md file changes on disk.
+    """
+    import time as _time
+    from pathlib import Path as _Path
+
+    root = _Path(md_dir)
+    if not root.exists() or not any(root.rglob("*.md")):
+        export_markdown(memory, root, user_id=user_id)
+
+    def _snapshot_mtimes() -> dict[str, float]:
+        return {str(p): p.stat().st_mtime for p in root.rglob("*.md")}
+
+    last = _snapshot_mtimes()
+    ticks = 0
+    syncs = 0
+    while max_ticks is None or ticks < max_ticks:
+        _time.sleep(interval_s)
+        ticks += 1
+        cur = _snapshot_mtimes()
+        if cur != last:
+            import_markdown(memory, root, user_id=user_id, strategy="upsert")
+            last = _snapshot_mtimes()
+            syncs += 1
+    return {"ticks": ticks, "syncs": syncs, "dir": str(root)}

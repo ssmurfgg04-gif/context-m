@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cortexm session-start --db ~/.config/opencode/cortexm.db --user-id default"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cortexm session-end --db ~/.config/opencode/cortexm.db --user-id default"
+          }
+        ]
+      }
+    ]
+  }
+}

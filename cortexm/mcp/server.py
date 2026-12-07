@@ -770,11 +770,28 @@ class MCPServer:
                     "decisions": len(out.get("results", [])),
                     "stats": out.get("stats")}, default=str)
             elif name == "contextm_search":
-                out = m.search(args.get("query", ""),
-                               user_id=args.get("user_id", "default"),
+                uid = args.get("user_id", "default")
+                q = args.get("query", "")
+                out = m.search(q,
+                               user_id=uid,
                                limit=args.get("limit", 12),
                                kind=args.get("kind"))
                 text = out["context_block"]
+                try:
+                    q_terms = {w.lower() for w in q.split() if len(w) >= 2}
+                    kv_rows = m.store.conn.execute(
+                        "SELECT k, v FROM kv WHERE k LIKE ?",
+                        (f"fact:{uid}:%",)).fetchall()
+                    kv_hits = []
+                    for k, v in kv_rows:
+                        key_name = k.split(":", 2)[2]
+                        if not q_terms or any(t in key_name.lower() or t in v.lower() for t in q_terms):
+                            val = json.loads(v).get("value", v)
+                            kv_hits.append(f"- [kv:{key_name}] {val}")
+                    if kv_hits:
+                        text += "\n\n## Structured Facts (kv)\n" + "\n".join(kv_hits[:10])
+                except Exception:
+                    pass
             elif name == "contextm_get_all":
                 out = m.get_all(user_id=args.get("user_id", "default"),
                                 limit=args.get("limit", 200))
