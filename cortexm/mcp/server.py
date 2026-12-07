@@ -669,7 +669,57 @@ TOOLS = [
             "required": ["summary"],
         },
     },
+    {
+        "name": "contextm_core_set",
+        "description": "Set a pinned Letta-style Core Memory block (e.g. 'human', "
+                       "'project', 'rules') that stays in-context across sessions.",
+        "annotations": {"idempotentHint": True},
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "block": {"type": "string", "default": "project"},
+                "content": {"type": "string"},
+                "user_id": {"type": "string", "default": "default"},
+            },
+            "required": ["block", "content"],
+        },
+    },
+    {
+        "name": "contextm_core_get",
+        "description": "Read one or all pinned Core Memory blocks for a user.",
+        "annotations": {"readOnlyHint": True},
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "block": {"type": "string"},
+                "user_id": {"type": "string", "default": "default"},
+            },
+        },
+    },
+    {
+        "name": "contextm_code_index",
+        "description": "Deterministic (mu=0) AST-aware code-graph indexer: "
+                       "extracts classes, functions, and imports into memory.",
+        "annotations": {"idempotentHint": True},
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "root_dir": {"type": "string"},
+                "user_id": {"type": "string", "default": "code"},
+                "max_files": {"type": "integer", "default": 200},
+            },
+            "required": ["root_dir"],
+        },
+    },
 ]
+
+_CORE_TOOLS = {
+    "contextm_add", "contextm_search", "contextm_search_all",
+    "contextm_get_all", "contextm_edit", "contextm_delete",
+    "contextm_core_get", "contextm_core_set",
+    "contextm_session_start", "contextm_session_note", "contextm_session_end",
+    "contextm_inspect",
+}
 
 class MCPServer:
     def __init__(self, memory: Memory) -> None:
@@ -690,7 +740,10 @@ class MCPServer:
         if method == "ping":
             return self._ok(req_id, {})
         if method == "tools/list":
-            return self._ok(req_id, {"tools": TOOLS})
+            profile = os.environ.get("CORTEXM_MCP_PROFILE", "full").strip().lower()
+            tools = ([t for t in TOOLS if t["name"] in _CORE_TOOLS]
+                     if profile == "core" else TOOLS)
+            return self._ok(req_id, {"tools": tools})
         if method == "tools/call":
             return self._ok(req_id, self._call_tool(
                 request.get("params", {}).get("name", ""),
@@ -966,7 +1019,10 @@ class MCPServer:
                 all_hits.sort(key=lambda x: x.get("score", 0), reverse=True)
                 limit = args.get("limit", 20)
                 all_hits = all_hits[:limit]
-                text = json.dumps({"results": all_hits,
+                lines = [f"- [{r.get('_namespace', 'default')}] {r.get('memory', '')}"
+                         for r in all_hits if r.get("memory")]
+                text = json.dumps({"context_block": "\n".join(lines) or "(empty)",
+                                  "results": all_hits,
                                   "namespaces_searched": users,
                                   "total_hits": len(all_hits)}, indent=1, default=str)
             elif name == "contextm_move":
@@ -1090,6 +1146,42 @@ class MCPServer:
                 text = json.dumps({"summary": summary, "fact_ids": fact_ids,
                                   "stored": out.get("stats", {}).get("facts_inserted", 0)},
                                  default=str)
+            elif name == "contextm_core_set":
+                from datetime import datetime, timezone
+                block = args.get("block", "project")
+                content = args.get("content", "")
+                user_id = args.get("user_id", "default")
+                kv_key = f"core:{user_id}:{block}"
+                m.store.conn.execute(
+                    "INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)",
+                    (kv_key, json.dumps({
+                        "block": block, "content": content,
+                        "updated_at": datetime.now(timezone.utc).isoformat(),
+                    })))
+                m.store.conn.commit()
+                text = json.dumps({"block": block, "user_id": user_id,
+                                  "chars": len(content)})
+            elif name == "contextm_core_get":
+                block = args.get("block")
+                user_id = args.get("user_id", "default")
+                if block:
+                    row = m.store.conn.execute(
+                        "SELECT v FROM kv WHERE k=?",
+                        (f"core:{user_id}:{block}",)).fetchone()
+                    text = row[0] if row else json.dumps({"block": block, "found": False})
+                else:
+                    rows = m.store.conn.execute(
+                        "SELECT k, v FROM kv WHERE k LIKE ?",
+                        (f"core:{user_id}:%",)).fetchall()
+                    blocks = {r[0].split(":", 2)[2]: json.loads(r[1]) for r in rows}
+                    text = json.dumps({"user_id": user_id, "blocks": blocks}, indent=1)
+            elif name == "contextm_code_index":
+                from cortexm.bridge.code_index import index_directory
+                out = index_directory(
+                    m, args.get("root_dir", "."),
+                    user_id=args.get("user_id", "code"),
+                    max_files=int(args.get("max_files", 200)))
+                text = json.dumps(out, indent=1, default=str)
 
             else:
                 return {"content": [{"type": "text",
@@ -1592,6 +1684,61 @@ def serve(db_path: str | None = None) -> None:
     sys.stderr.write(f"context-m serve: stdin closed after {n} "
                      f"requests, exiting\n")
     sys.stderr.flush()
+
+
+def serve_http(db_path: str | None = None, host: str = "127.0.0.1",
+               port: int = 8765) -> None:
+    """Streamable HTTP JSON-RPC MCP transport (POST /mcp, GET /health)."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import threading
+
+    cfg = Config.from_env()
+    if db_path:
+        cfg.db_path = db_path
+    memory = Memory(cfg)
+    server = MCPServer(memory)
+    lock = threading.Lock()
+
+    class _Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == "/health":
+                body = json.dumps({"ok": True, "tools": len(TOOLS)}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            self.send_response(404)
+            self.end_headers()
+
+        def do_POST(self):
+            if self.path != "/mcp":
+                self.send_response(404)
+                self.end_headers()
+                return
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length)
+            try:
+                req = json.loads(raw.decode("utf-8"))
+            except Exception:
+                self.send_response(400)
+                self.end_headers()
+                return
+            with lock:
+                resp = server.handle(req)
+            body = json.dumps(resp or {}).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format, *args):
+            pass
+
+    sys.stderr.write(f"context-m serve-http: http://{host}:{port}/mcp "
+                     f"db={cfg.db_path} tools={len(TOOLS)}\n")
+    sys.stderr.flush()
+    ThreadingHTTPServer((host, port), _Handler).serve_forever()
 
 
 if __name__ == "__main__":

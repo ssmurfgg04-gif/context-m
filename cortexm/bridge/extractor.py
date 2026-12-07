@@ -273,6 +273,14 @@ class Extractor:
         for c in out:
             if not c.value or len(c.value) < 2:
                 continue
+            # Domain gate: prevent lives_in/works_at/reports_to from firing on
+            # lowercase technical/gerund phrases (e.g. "rebuilding ost compress").
+            if c.relation in ("lives_in", "works_at", "reports_to"):
+                val_l = c.value.strip()
+                if val_l and val_l[0].islower() and any(
+                    w in val_l.lower() for w in ("compress", "rebuild", "compile", "deploy", "test", "script", "server", "http", "localhost")
+                ):
+                    continue
             if c.subject == "SELF" or (c.subject and
                                        c.subject.lower() in FIRST_PRONOUNS):
                 c.subject = ctx.subject
