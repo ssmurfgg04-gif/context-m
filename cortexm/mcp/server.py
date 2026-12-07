@@ -764,7 +764,44 @@ class MCPServer:
                 request.get("params", {}).get("name", ""),
                 request.get("params", {}).get("arguments", {}) or {}))
         if method == "resources/list":
-            return self._ok(req_id, {"resources": []})
+            resources = [
+                {"uri": "contextm://stats", "name": "Memory Stats",
+                 "mimeType": "application/json"}
+            ]
+            try:
+                rows = self.memory.store.conn.execute(
+                    "SELECT k FROM kv WHERE k LIKE 'core:%'").fetchall()
+                for (k,) in rows:
+                    parts = k.split(":", 2)
+                    if len(parts) == 3:
+                        resources.append({
+                            "uri": f"contextm://core/{parts[1]}/{parts[2]}",
+                            "name": f"Core Memory ({parts[1]}/{parts[2]})",
+                            "mimeType": "text/plain",
+                        })
+            except Exception:
+                pass
+            return self._ok(req_id, {"resources": resources})
+        if method == "resources/read":
+            uri = (request.get("params") or {}).get("uri", "")
+            if uri == "contextm://stats":
+                return self._ok(req_id, {"contents": [{
+                    "uri": uri, "mimeType": "application/json",
+                    "text": json.dumps(self.memory.stats(), default=str),
+                }]})
+            if uri.startswith("contextm://core/"):
+                rest = uri[len("contextm://core/"):]
+                if "/" in rest:
+                    uid, blk = rest.split("/", 1)
+                    row = self.memory.store.conn.execute(
+                        "SELECT v FROM kv WHERE k=?",
+                        (f"core:{uid}:{blk}",)).fetchone()
+                    if row:
+                        content = json.loads(row[0]).get("content", row[0])
+                        return self._ok(req_id, {"contents": [{
+                            "uri": uri, "mimeType": "text/plain", "text": content,
+                        }]})
+            return self._err(req_id, -32602, f"resource not found: {uri}")
         if req_id is not None:
             return self._err(req_id, -32601, f"method not found: {method}")
         return None
@@ -1746,12 +1783,31 @@ def serve_http(db_path: str | None = None, host: str = "127.0.0.1",
     server = MCPServer(memory)
     lock = threading.Lock()
 
+    import time as _time
+    from collections import defaultdict as _dd, deque as _dq
+    rate_limit = int(os.environ.get("CORTEXM_MCP_RATE_LIMIT", "120") or "120")
+    max_body = int(os.environ.get("CORTEXM_MCP_MAX_BODY_BYTES", str(2 * 1024 * 1024)))
+    req_times: dict[str, _dq] = _dd(_dq)
+
     class _Handler(BaseHTTPRequestHandler):
         def _authorized(self) -> bool:
             tok = os.environ.get("CORTEXM_MCP_TOKEN", "").strip()
             if not tok:
                 return True
             return self.headers.get("Authorization", "") == f"Bearer {tok}"
+
+        def _rate_ok(self) -> bool:
+            if rate_limit <= 0:
+                return True
+            ip = self.client_address[0]
+            now = _time.monotonic()
+            q = req_times[ip]
+            while q and now - q[0] > 60.0:
+                q.popleft()
+            if len(q) >= rate_limit:
+                return False
+            q.append(now)
+            return True
 
         def do_GET(self):
             if not self._authorized():
@@ -1781,11 +1837,19 @@ def serve_http(db_path: str | None = None, host: str = "127.0.0.1",
                 self.send_response(401)
                 self.end_headers()
                 return
+            if not self._rate_ok():
+                self.send_response(429)
+                self.end_headers()
+                return
             if self.path != "/mcp":
                 self.send_response(404)
                 self.end_headers()
                 return
             length = int(self.headers.get("Content-Length", "0"))
+            if length > max_body:
+                self.send_response(413)
+                self.end_headers()
+                return
             raw = self.rfile.read(length)
             try:
                 req = json.loads(raw.decode("utf-8"))

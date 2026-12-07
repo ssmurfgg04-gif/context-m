@@ -70,11 +70,13 @@ def extract_code_facts(file_path: str) -> list[tuple[str, str, str]]:
 
 def index_directory(memory, root_dir: str, *, user_id: str = "code",
                     max_files: int = 200) -> dict:
-    """Index source files under root_dir into Context-M."""
+    """Index source files under root_dir into Context-M (incremental via sha256)."""
+    import hashlib
     root = Path(root_dir)
     if not root.exists():
         return {"error": f"path not found: {root_dir}", "files": 0, "facts": 0}
     files_indexed = 0
+    skipped_unchanged = 0
     facts_added = 0
     skip_dirs = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build"}
     for dirpath, dirnames, filenames in os.walk(root):
@@ -82,16 +84,31 @@ def index_directory(memory, root_dir: str, *, user_id: str = "code",
         for fn in filenames:
             if files_indexed >= max_files:
                 break
-            fp = os.path.join(dirpath, fn)
-            triples = extract_code_facts(fp)
+            fp = Path(dirpath) / fn
+            triples = extract_code_facts(str(fp))
             if not triples:
                 continue
+            try:
+                digest = hashlib.sha256(fp.read_bytes()).hexdigest()[:16]
+                kv_k = f"code_hash:{user_id}:{fp}"
+                row = memory.store.conn.execute("SELECT v FROM kv WHERE k=?", (kv_k,)).fetchone()
+                if row and row[0] == digest:
+                    skipped_unchanged += 1
+                    continue
+            except Exception:
+                digest = None
+                kv_k = None
             files_indexed += 1
-            summary = f"{os.path.relpath(fp, root)}: " + ", ".join(
-                f"{r} {v}" for _, r, v in triples[:12]
-            )
-            out = memory.add(summary, user_id=user_id)
-            facts_added += out.get("stats", {}).get("facts_inserted", 0)
+            rel = os.path.relpath(fp, root)
+            for i in range(0, len(triples), 15):
+                batch = triples[i:i + 15]
+                summary = f"{rel}: " + ", ".join(f"{r} {v}" for _, r, v in batch)
+                out = memory.add(summary, user_id=user_id)
+                facts_added += out.get("stats", {}).get("facts_inserted", 0)
+            if kv_k and digest:
+                memory.store.conn.execute("INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)", (kv_k, digest))
+                memory.store.conn.commit()
         if files_indexed >= max_files:
             break
-    return {"root": str(root), "files_indexed": files_indexed, "facts_added": facts_added}
+    return {"root": str(root), "files_indexed": files_indexed,
+            "skipped_unchanged": skipped_unchanged, "facts_added": facts_added}

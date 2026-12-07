@@ -89,3 +89,40 @@ def test_code_index_and_ingest(tmp_path):
     srt = tmp_path / "clip.srt"
     srt.write_text("1\n00:00:01,000 --> 00:00:02,000\nCan you hear that?\n")
     assert "Can you hear that?" in extract_document_text(str(srt))
+
+
+def test_resources_list_and_read(tmp_path):
+    m = _mem(tmp_path)
+    srv = MCPServer(m)
+    srv.handle({
+        "jsonrpc": "2.0", "id": 10, "method": "tools/call",
+        "params": {"name": "contextm_core_set", "arguments": {
+            "block": "rules", "content": "Always use WAL mode", "user_id": "u1"
+        }}
+    })
+    lst = srv.handle({"jsonrpc": "2.0", "id": 11, "method": "resources/list"})["result"]["resources"]
+    uris = [r["uri"] for r in lst]
+    assert "contextm://core/u1/rules" in uris
+    read_res = srv.handle({
+        "jsonrpc": "2.0", "id": 12, "method": "resources/read",
+        "params": {"uri": "contextm://core/u1/rules"}
+    })["result"]["contents"][0]["text"]
+    assert read_res == "Always use WAL mode"
+
+
+def test_incremental_code_index_and_alias_merge(tmp_path):
+    from datetime import datetime, timezone
+    from cortexm.bridge.code_index import index_directory
+    from cortexm.trace.consolidate import merge_entity_aliases
+    from cortexm.trace.fact import make_fact
+    m = _mem(tmp_path)
+    (tmp_path / "a.py").write_text("def foo():\n    return bar()\n")
+    r1 = index_directory(m, str(tmp_path), user_id="code")
+    r2 = index_directory(m, str(tmp_path), user_id="code")
+    assert r1["files_indexed"] == 1
+    assert r2["skipped_unchanged"] == 1
+    now = datetime.now(timezone.utc)
+    c = m.store.create_commit("alias", n_facts=2)
+    m.store.insert_fact(make_fact("Bob", "alias", "Bob Smith", now=now, user_id="u1"), c)
+    m.store.insert_fact(make_fact("Bob", "role", "Director", now=now, user_id="u1"), c)
+    assert merge_entity_aliases(m.store, user_id="u1") >= 1

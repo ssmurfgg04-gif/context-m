@@ -450,3 +450,28 @@ def sweep_expired_kv(store, dry_run: bool = False) -> int:
             store.conn.execute("DELETE FROM kv WHERE k=?", (k,))
         store.conn.commit()
     return len(expired_keys)
+
+
+def merge_entity_aliases(store, user_id: str | None = None,
+                         dry_run: bool = False) -> int:
+    """Canonicalize subjects linked via active alias/name facts."""
+    where = "is_active=1 AND relation IN ('alias', 'name')"
+    args: tuple = ()
+    if user_id is not None:
+        where += " AND user_id=?"
+        args = (user_id,)
+    rows = store.conn.execute(
+        f"SELECT subject, value FROM facts WHERE {where}", args).fetchall()
+    merged = 0
+    for subj, canonical in rows:
+        if not subj or not canonical or subj == canonical:
+            continue
+        if not dry_run:
+            cur = store.conn.execute(
+                "UPDATE facts SET subject=? WHERE subject=? AND is_active=1"
+                + (" AND user_id=?" if user_id is not None else ""),
+                ((canonical, subj, user_id) if user_id is not None else (canonical, subj)))
+            merged += cur.rowcount
+    if not dry_run and merged:
+        store.conn.commit()
+    return merged
