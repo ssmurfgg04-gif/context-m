@@ -341,7 +341,8 @@ class MemoryWriter:
             # tiny_transformer_fallback guess) must not suppress the
             # gist, or the message still ends with zero facts.
             survivors = [c for c in candidates
-                         if c.confidence >= self.cfg.min_confidence]
+                         if c.confidence >= self.cfg.min_confidence
+                         and c.pattern != "mention_fallback"]
             # force_gist: explicit capture calls (session_note) always
             # leave a record, even for short notes below gist_min_chars.
             gist_ok = force_gist or len(text.strip()) >= int(getattr(
@@ -349,7 +350,7 @@ class MemoryWriter:
             if (not survivors and not verdict.quarantined
                     and getattr(self.cfg, "gist_fallback_enabled", True)
                     and gist_ok):
-                gist_value = re.sub(r"\s+", " ", text.strip())[:220]
+                gist_value = re.sub(r"\s+", " ", text.strip())[:1000]
                 candidates.append(Candidate(
                     subject=ctx.subject, relation="noted",
                     value=gist_value,

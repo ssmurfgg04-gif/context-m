@@ -749,7 +749,7 @@ class MCPServer:
                     out = m.get_between(args.get("start"), args.get("end"),
                                         user_id=args.get("user_id", "default"),
                                         field=args.get("field", "valid"))
-                    text = json.dumps(out, indent=1, default=str)
+                text = json.dumps(out, indent=1, default=str)
             elif name == "contextm_audit":
                 out = m.audit(args.get("query", ""),
                               user_id=args.get("user_id", "default"))
@@ -820,7 +820,7 @@ class MCPServer:
             elif name == "contextm_zk_sql_proof":
                 # ZK-SQL proof (PLONKish-inspired, pure-Python).
                 out = self._zk_sql_proof(
-                    args.get("query", "count"),
+                    args.get("query", "sum"),
                     subject=args.get("subject"),
                     relation=args.get("relation"),
                     value=args.get("value"),
@@ -910,7 +910,7 @@ class MCPServer:
                 from cortexm.cli import _inspect  # type: ignore
                 # build a fake argparse Namespace so _inspect works
                 class _Args:
-                    db = None
+                    db = m.config.db_path
                     user_id = args.get("user_id", "default")
                     agent_id = args.get("agent_id")
                     run_id = args.get("run_id")
@@ -947,13 +947,10 @@ class MCPServer:
                 text = out["handoff"]
             # ----- CortexM improvements (P0, P1, P3, P7) -----
             elif name == "contextm_search_all":
-                # Cross-namespace search: search across all user_ids
-                import sqlite3 as _sq
-                db_path = m.config.db_path
-                conn = _sq.connect(db_path)
-                users = [r[0] for r in conn.execute(
-                    "SELECT DISTINCT user_id FROM facts WHERE user_id IS NOT NULL").fetchall()]
-                conn.close()
+                # Cross-namespace search: search across all active user_ids
+                users = [r[0] for r in m.store.conn.execute(
+                    "SELECT DISTINCT user_id FROM facts "
+                    "WHERE is_active=1 AND user_id IS NOT NULL").fetchall()]
                 all_hits = []
                 for u in users:
                     try:
@@ -966,7 +963,6 @@ class MCPServer:
                             all_hits.append(r)
                     except Exception:
                         pass
-                # Sort by relevance (if score present) else keep order
                 all_hits.sort(key=lambda x: x.get("score", 0), reverse=True)
                 limit = args.get("limit", 20)
                 all_hits = all_hits[:limit]
@@ -977,51 +973,58 @@ class MCPServer:
                 from_user = args.get("from_user", "default")
                 to_user = args.get("to_user", "default")
                 fact_id = args.get("fact_id")
-                import sqlite3 as _sq
-                db_path = m.config.db_path
-                conn = _sq.connect(db_path)
+                conn = m.store.conn
                 if fact_id:
-                    conn.execute("UPDATE facts SET user_id=? WHERE id=? AND user_id=?",
-                                 (to_user, fact_id, from_user))
-                    moved = conn.total_changes
+                    cur = conn.execute(
+                        "UPDATE facts SET user_id=? WHERE id=? AND user_id=?",
+                        (to_user, fact_id, from_user))
+                    moved = cur.rowcount
                 else:
-                    conn.execute("UPDATE facts SET user_id=? WHERE user_id=?",
-                                 (to_user, from_user))
-                    moved = conn.total_changes
+                    cur = conn.execute(
+                        "UPDATE facts SET user_id=? WHERE user_id=?",
+                        (to_user, from_user))
+                    moved = cur.rowcount
+                    conn.execute(
+                        "UPDATE chunks SET user_id=? WHERE user_id=?",
+                        (to_user, from_user))
                 conn.commit()
-                conn.close()
+                m.audit_log.log("memory.move", resource=f"{from_user}->{to_user}",
+                                meta={"moved": moved, "fact_id": fact_id})
                 m.reader.invalidate_caches()
                 text = json.dumps({"moved": moved, "from": from_user, "to": to_user})
             elif name == "contextm_merge":
+                import uuid as _uuid
                 source = args.get("source_user", "default")
                 target = args.get("target_user", "default")
                 delete_source = args.get("delete_source", False)
-                import sqlite3 as _sq
-                db_path = m.config.db_path
-                conn = _sq.connect(db_path)
-                # Get all facts from source
-                rows = conn.execute("SELECT * FROM facts WHERE user_id=?", (source,)).fetchall()
-                cols = [d[0] for d in conn.execute("SELECT * FROM facts LIMIT 1").description]
-                # Insert into target (skip duplicates by id)
+                conn = m.store.conn
+                cur = conn.execute("SELECT * FROM facts WHERE user_id=?", (source,))
+                rows = cur.fetchall()
+                cols = [d[0] for d in cur.description]
+                existing_triples = set(conn.execute(
+                    "SELECT subject, relation, value FROM facts WHERE user_id=? AND is_active=1",
+                    (target,)).fetchall())
                 inserted = 0
                 for row in rows:
                     rowdict = dict(zip(cols, row))
-                    rowdict["user_id"] = target
-                    # Check if already exists
-                    exists = conn.execute("SELECT 1 FROM facts WHERE id=?", (rowdict["id"],)).fetchone()
-                    if exists:
+                    triple = (rowdict["subject"], rowdict["relation"], rowdict["value"])
+                    if triple in existing_triples:
                         continue
+                    rowdict["id"] = _uuid.uuid4().hex
+                    rowdict["user_id"] = target
                     try:
                         placeholders = ", ".join("?" for _ in cols)
                         conn.execute(f"INSERT INTO facts ({', '.join(cols)}) VALUES ({placeholders})",
                                      tuple(rowdict[c] for c in cols))
+                        existing_triples.add(triple)
                         inserted += 1
                     except Exception:
                         pass
                 if delete_source:
                     conn.execute("DELETE FROM facts WHERE user_id=?", (source,))
                 conn.commit()
-                conn.close()
+                m.audit_log.log("memory.merge", resource=f"{source}->{target}",
+                                meta={"merged": inserted, "deleted_source": delete_source})
                 m.reader.invalidate_caches()
                 text = json.dumps({"merged": inserted, "source": source, "target": target,
                                   "deleted_source": delete_source})
@@ -1034,30 +1037,23 @@ class MCPServer:
                 expires_at = None
                 if ttl_days is not None:
                     expires_at = (datetime.now(timezone.utc) + timedelta(days=ttl_days)).isoformat()
-                # Use the kv table for structured key-value storage (per-user prefix)
-                import sqlite3 as _sq
-                conn = _sq.connect(m.config.db_path)
+                conn = m.store.conn
                 kv_key = f"fact:{user_id}:{key}"
                 _now = datetime.now(timezone.utc).isoformat()
                 conn.execute("INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)",
                              (kv_key, json.dumps({"value": value, "expires_at": expires_at,
                                                   "set_at": _now})))
                 conn.commit()
-                conn.close()
                 text = json.dumps({"key": key, "value": value, "user_id": user_id,
                                   "expires_at": expires_at})
             elif name == "contextm_fact_get":
                 key = args.get("key", "")
                 user_id = args.get("user_id", "default")
-                import sqlite3 as _sq
-                db_path = m.config.db_path
-                conn = _sq.connect(db_path)
+                conn = m.store.conn
                 kv_key = f"fact:{user_id}:{key}"
                 row = conn.execute("SELECT v FROM kv WHERE k=?", (kv_key,)).fetchone()
-                conn.close()
                 if row:
-                    import json as _j
-                    data = _j.loads(row[0])
+                    data = json.loads(row[0])
                     value = data.get("value")
                     expires_at = data.get("expires_at")
                     expired = False
@@ -1078,22 +1074,18 @@ class MCPServer:
                 summary = args.get("summary", "")
                 fact_ids = args.get("fact_ids", [])
                 user_id = args.get("user_id", "default")
-                # Store as a fact with relation="summarizes" and provenance linking to fact_ids
                 out = m.add(summary, user_id=user_id,
                             metadata={"type": "summary", "linked_facts": fact_ids})
-                # Update provenance with linked fact ids
-                import sqlite3 as _sq
-                conn = _sq.connect(m.config.db_path)
-                row = conn.execute("SELECT id FROM facts WHERE user_id=? AND value=? ORDER BY tx_from DESC LIMIT 1",
-                                   (user_id, summary)).fetchone()
-                if row:
-                    fid = row[0]
-                    import json as _j
-                    prov = _j.dumps({"type": "summary", "linked_facts": fact_ids})
-                    conn.execute("UPDATE facts SET relation='summarizes', provenance=?, memory_type='long_term' WHERE id=?",
-                                 (prov, fid))
-                    conn.commit()
-                conn.close()
+                res_list = out.get("results", [])
+                if res_list:
+                    fid = res_list[0].get("id")
+                    if fid:
+                        prov = json.dumps({"type": "summary", "linked_facts": fact_ids})
+                        m.store.conn.execute(
+                            "UPDATE facts SET relation='summarizes', provenance=?, "
+                            "memory_type='long_term' WHERE id=?",
+                            (prov, fid))
+                        m.store.conn.commit()
                 m.reader.invalidate_caches()
                 text = json.dumps({"summary": summary, "fact_ids": fact_ids,
                                   "stored": out.get("stats", {}).get("facts_inserted", 0)},

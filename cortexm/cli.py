@@ -46,7 +46,7 @@ def main(argv=None) -> int:
     p.add_argument("--db", default=None)
 
     p = sub.add_parser("serve-rest", help="run the REST API server (HTTP)")
-    p.add_argument("--db", default=":memory:")
+    p.add_argument("--db", default=None)
     p.add_argument("--host", default="0.0.0.0")
     p.add_argument("--port", type=int, default=8900)
     p.add_argument("--pii", default=None, choices=[None, "off", "redact",
@@ -214,7 +214,7 @@ def main(argv=None) -> int:
     # creator REPL (DX ask, 22 Reddit mentions)
     p = sub.add_parser("creator", help="interactive developer REPL for "
                                        "inspecting / tweaking memory")
-    p.add_argument("--db", default=":memory:")
+    p.add_argument("--db", default=None)
     p.add_argument("--eval", default=None,
                    help="one-shot: evaluate this Python expression and exit")
     p.add_argument("--user-id", default="default")
@@ -222,7 +222,7 @@ def main(argv=None) -> int:
     # trajectory-view (UI/dashboard ask, 40 Reddit mentions)
     p = sub.add_parser("trajectory-view",
                        help="web viewer for the audit-log timeline")
-    p.add_argument("--db", default=":memory:")
+    p.add_argument("--db", default=None)
     p.add_argument("--host", default="127.0.0.1",
                    help="bind host (default 127.0.0.1; use 0.0.0.0 for LAN)")
     p.add_argument("--port", type=int, default=8901)
@@ -665,17 +665,17 @@ def _inspect(args) -> int:
             try:
                 for ev in m.audit_log.tail(limit):
                     # payload may be JSON string or dict
-                    payload = ev.get("payload")
+                    payload = ev.get("meta") or ev.get("payload")
                     if isinstance(payload, str):
                         try:
                             payload = json.loads(payload)
                         except Exception:
                             pass
                     audit.append({
-                        "id": ev.get("id", ""),
+                        "id": ev.get("seq", ev.get("id", "")),
                         "ts": ev.get("ts", ""),
-                        "kind": ev.get("kind", ""),
-                        "user_id": ev.get("user_id", ""),
+                        "kind": ev.get("action", ev.get("kind", "")),
+                        "user_id": ev.get("resource", ev.get("user_id", "")),
                         "payload_summary": (str(payload)[:200]
                                              if payload else ""),
                     })

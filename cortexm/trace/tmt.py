@@ -217,9 +217,10 @@ def tmt_build(store, palace=None, *,
         nl = _summarize_session_facts(group, uid, rid if rid != "_no_run" else None)
         # idempotency: skip if a derived fact with this tmt_key exists
         existing = store.conn.execute(
-            "SELECT id FROM facts WHERE is_derived=1 AND "
-            "provenance LIKE ? AND user_id=?",
-            (f'"tmt_key":"l2:{uid}:{rid}"%', uid)).fetchall()
+            "SELECT id FROM facts WHERE is_active=1 AND is_derived=1 AND "
+            "(provenance LIKE ? OR provenance LIKE ?) AND user_id=?",
+            (f'%"tmt_key": "l2:{uid}:{rid}"%',
+             f'%"tmt_key":"l2:{uid}:{rid}"%', uid)).fetchall()
         if existing:
             continue
         if dry_run:
@@ -271,9 +272,10 @@ def tmt_build(store, palace=None, *,
             continue
         nl = _summarize_day_facts(l2_in_group, uid, day_str)
         existing = store.conn.execute(
-            "SELECT id FROM facts WHERE is_derived=1 AND "
-            "provenance LIKE ? AND user_id=?",
-            (f'"tmt_key":"l3:{uid}:{day_str}"%', uid)).fetchall()
+            "SELECT id FROM facts WHERE is_active=1 AND is_derived=1 AND "
+            "(provenance LIKE ? OR provenance LIKE ?) AND user_id=?",
+            (f'%"tmt_key": "l3:{uid}:{day_str}"%',
+             f'%"tmt_key":"l3:{uid}:{day_str}"%', uid)).fetchall()
         if existing:
             continue
         if dry_run:

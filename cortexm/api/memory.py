@@ -851,6 +851,20 @@ class Memory:
             return {"id": memory_id, "event": "NOOP"}
         self.store.update_fact(memory_id, is_active=0,
                                provenance={**f.provenance, "deleted": True})
+        if f.source_id:
+            remaining = self.store.conn.execute(
+                "SELECT 1 FROM facts WHERE source_id=? AND is_active=1 LIMIT 1",
+                (f.source_id,)).fetchone()
+            if not remaining:
+                for tbl in ("verbatim_chunks", "verbatim_vectors"):
+                    try:
+                        self.store.conn.execute(
+                            f"DELETE FROM {tbl} WHERE chunk_id=?",
+                            (f.source_id,))
+                    except Exception:
+                        pass
+                self.store.conn.commit()
+        self.reader.invalidate_caches()
         return {"id": memory_id, "event": "DELETE"}
 
     def delete_all(self, *, user_id: str | None = None) -> dict:
