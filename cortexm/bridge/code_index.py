@@ -55,6 +55,10 @@ def extract_code_facts(file_path: str) -> list[tuple[str, str, str]]:
                         triples.append((subj, "imports", alias.name))
                 elif isinstance(node, ast.ImportFrom) and node.module:
                     triples.append((subj, "imports", node.module))
+                elif isinstance(node, ast.Call):
+                    fn = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
+                    if fn:
+                        triples.append((subj, "calls", fn))
             return triples
         except SyntaxError:
             pass

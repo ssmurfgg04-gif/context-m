@@ -774,8 +774,18 @@ class MCPServer:
         m = self.memory
         try:
             if name == "contextm_add":
+                uid = args.get("user_id", "default")
+                max_q = int(os.environ.get("CORTEXM_MAX_FACTS_PER_USER", "0") or "0")
+                if max_q > 0:
+                    cur_n = m.store.conn.execute(
+                        "SELECT COUNT(*) FROM facts WHERE user_id=? AND is_active=1",
+                        (uid,)).fetchone()[0]
+                    if cur_n >= max_q:
+                        return {"content": [{"type": "text",
+                                             "text": f"error: namespace {uid!r} reached quota ({cur_n}/{max_q})"}],
+                                "isError": True}
                 out = m.add(args.get("messages"),
-                            user_id=args.get("user_id", "default"),
+                            user_id=uid,
                             agent_id=args.get("agent_id"),
                             run_id=args.get("run_id"),
                             timestamp=args.get("timestamp"))
@@ -1797,7 +1807,15 @@ def serve_http(db_path: str | None = None, host: str = "127.0.0.1",
     sys.stderr.write(f"context-m serve-http: http://{host}:{port}/mcp "
                      f"db={cfg.db_path} tools={len(TOOLS)}\n")
     sys.stderr.flush()
-    ThreadingHTTPServer((host, port), _Handler).serve_forever()
+    httpd = ThreadingHTTPServer((host, port), _Handler)
+    cert = os.environ.get("CORTEXM_MCP_CERT", "").strip()
+    key = os.environ.get("CORTEXM_MCP_KEY", "").strip()
+    if cert and key:
+        import ssl
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(certfile=cert, keyfile=key)
+        httpd.socket = ctx.wrap_socket(httpd.socket, server_side=True)
+    httpd.serve_forever()
 
 
 if __name__ == "__main__":

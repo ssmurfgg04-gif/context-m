@@ -379,18 +379,26 @@ def consolidation_report(store, since: str | None = None) -> dict:
 __all__ = ["consolidate", "consolidation_report"]
 
 
-_SINGLE_VALUED_RELATIONS = {
-    "lives_in", "works_at", "role", "title", "editor", "location", "occupation"
+_CONTRADICTION_GROUPS = {
+    "lives_in": "location",
+    "moved_to": "location",
+    "located_in": "location",
+    "location": "location",
+    "works_at": "employer",
+    "joined": "employer",
+    "employed_by": "employer",
+    "role": "role",
+    "title": "title",
+    "editor": "editor",
+    "occupation": "occupation",
 }
 
 
 def auto_supersede_contradictions(store, user_id: str | None = None,
                                   dry_run: bool = False) -> int:
     """Set valid_to and deactivate older active facts when a newer active
-    fact has a different value for the same (user_id, subject, relation)
-    on single-valued relations.
+    fact has a different value for the same (user_id, subject, semantic_group).
     """
-    from collections import defaultdict
     from datetime import datetime, timezone
 
     where = "is_active=1 AND quarantined=0"
@@ -405,9 +413,10 @@ def auto_supersede_contradictions(store, user_id: str | None = None,
     seen: dict[tuple[str, str, str], str] = {}
     to_supersede: list[str] = []
     for fid, uid, subj, rel, val, _tx in rows:
-        if rel not in _SINGLE_VALUED_RELATIONS:
+        grp = _CONTRADICTION_GROUPS.get(rel)
+        if not grp:
             continue
-        key = (uid, subj, rel)
+        key = (uid, subj.lower(), grp)
         if key not in seen:
             seen[key] = val
         elif seen[key] != val:
