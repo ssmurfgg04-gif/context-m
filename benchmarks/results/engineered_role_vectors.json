@@ -6,13 +6,13 @@
     "precision_at_k": 1.0,
     "n_queries": 10,
     "n_correct": 10,
-    "cross_talk": 0.0175652876496315
+    "cross_talk": 0.017565293858448666
   },
   "engineered": {
     "precision_at_k": 1.0,
     "n_queries": 10,
     "n_correct": 10,
-    "cross_talk": 0.020998233929276466
+    "cross_talk": 0.020998242311179638
   },
   "delta": {
     "precision_at_5": 0.0,
@@ -24,11 +24,11 @@
     "dims": 768,
     "n_roles": 3,
     "epochs": 30,
-    "final_loss": 0.9462010921264181,
-    "initial_loss": 0.9466561443951665,
-    "loss_reduction_pct": 0.04806943592376989,
-    "off_diag_sum": 0.16360552608966827,
-    "condition_number": 1.0797569751739502
+    "final_loss": 0.9462009575091251,
+    "initial_loss": 0.9466560097778736,
+    "loss_reduction_pct": 0.048069442759379744,
+    "off_diag_sum": 0.16360613703727722,
+    "condition_number": 1.079756736755371
   },
   "saved_to": "/tmp/role_vectors.npz"
 }
