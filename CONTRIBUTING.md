@@ -10,8 +10,7 @@ between you and the maintainers. It is short on purpose.
 
 ## Code of conduct
 
-Be specific, be honest, be kind. The repo records what was tried and
-what failed in `docs/archive/worklog.md`; disagreements are welcome, ad-hominem
+Be specific, be honest, be kind. Disagreements are welcome, ad-hominem
 attacks are not.
 
 ## Issues
@@ -33,8 +32,9 @@ attacks are not.
 - Squash-merge only; one commit per PR.
 - The full test suite must be green before push:
   `pytest -x` from the repo root.
-- Update `docs/archive/worklog.md` (template below) with what you changed, why, and
-  any honest benchmark numbers if you touched the retrieval path.
+- In the PR body, clearly describe what changed, why, and the test output
+  you observed (plus any honest benchmark numbers if you touched the
+  retrieval path).
 
 ## PR Gate
 
@@ -73,12 +73,11 @@ rules are the escape hatch.
 
 ### 1. Read before you write
 
-- Read `docs/archive/worklog.md` (last 200 lines at minimum) before any non-trivial
-  change. The worklog records what was tried and what failed. You will
-  reproduce a previous failure if you skip this.
 - Read `docs/FAILURE_MODES.md` before touching the extractor — it
   records which phrasings break the μ=0 path.
 - Read `docs/METHODOLOGY.md` before claiming any benchmark number.
+- If you keep a local `docs/archive/worklog.md` scratchpad (gitignored),
+  you can review it too, though it is not present in fresh clones.
 
 ### 2. Determinism is a hard contract
 
@@ -126,10 +125,12 @@ rules are the escape hatch.
   dependencies]`. Adding a new one is a governance decision, not an
   implementation detail.
 
-### 6. Worklog protocol
+### 6. PR summary format
 
-Append (do not overwrite) a new section to `docs/archive/worklog.md` using this
-template:
+Include a clear summary in the PR description covering what changed, why,
+and the test output you ran. The optional template below works well
+(and you may also keep a local gitignored `docs/archive/worklog.md`
+scratchpad if helpful):
 
 ```markdown
 ---
@@ -146,20 +147,18 @@ Stage Summary:
 - <key results / important decisions / produced artifacts>
 ```
 
-The worklog is append-only. If you made a mistake, document it in the
-next section — do not edit the previous one.
-
 ### 7. When in doubt, don't
 
 If you are about to make a change and you cannot find prior art in
-`docs/archive/worklog.md` or `docs/`, stop. Open an issue, describe the change, and
+`docs/`, stop. Open an issue, describe the change, and
 wait for the `accepted` label. The repo rewards patience.
 
-## Worklog template for human contributors
+## PR description template for human contributors
 
-Same template as above (§6). Paste it at the bottom of `docs/archive/worklog.md`
-when your PR is ready for review. The reviewer will read the worklog
-entry before reading the diff.
+Use the template above (§6) — or a concise equivalent covering what
+changed, why, and test output — in the PR body when your PR is ready
+for review. (`docs/archive/worklog.md` is gitignored and optional for
+local notes only.)
 
 ## License
 
