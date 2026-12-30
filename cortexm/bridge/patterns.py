@@ -265,9 +265,20 @@ def _joined_team(m, ctx, sp, ts, sent):
 
 
 # --- residence -------------------------------------------------------------
-@pattern("lives_in", rf"\bi\s+(?:live|lived|'m living|am living|'m based|am based|reside)\s+in\s+(?P<val>{ORG})")
+@pattern("lives_in", rf"\bi\s+(?:live|lived|'m living|am living|'m based|am based|reside|am stationed|settled)\s+in\s+(?P<val>{ORG})")
 def _lives(m, ctx, sp, ts, sent):
     return [Candidate("SELF", "lives_in", clean_value(m.group("val")), 0.92, "lives_in")]
+
+
+@pattern("based_out_of", rf"\bi'?m\s+based out of\s+(?P<val>{ORG})")
+def _based_out_of(m, ctx, sp, ts, sent):
+    return [Candidate("SELF", "lives_in", clean_value(m.group("val")), 0.9, "based_out_of")]
+
+
+@pattern("home_base", rf"\b(?:(?P<val>[A-Z][A-Za-z.-]*(?:\s+[A-Z][A-Za-z.-]*){{0,3}})(?:'s been|'s| has been| is)\s+my home base|my home base is\s+(?:in\s+)?(?P<val2>{ORG}))\b")
+def _home_base(m, ctx, sp, ts, sent):
+    v = clean_value(m.group("val") or m.group("val2") or "")
+    return [Candidate("SELF", "lives_in", v, 0.9, "home_base")]
 
 
 @pattern("im_in", rf"\bi'?m\s+(?:currently\s+|now\s+)?in\s+(?P<val>{ORG})")
@@ -278,7 +289,7 @@ def _im_in(m, ctx, sp, ts, sent):
     return [Candidate("SELF", "lives_in", v, 0.7, "im_in")]
 
 
-@pattern("moved_to", rf"\b(?:i|we)\s+(?:moved|relocated)\s+to\s+(?P<val>{ORG})")
+@pattern("moved_to", rf"\b(?:i|we)\s+(?:moved|relocated|made the move|ended up moving)\s+to\s+(?P<val>{ORG})")
 def _moved(m, ctx, sp, ts, sent):
     v = clean_value(m.group("val"))
     return [Candidate("SELF", "moved_to", v, 0.92, "moved_to",
@@ -324,9 +335,24 @@ def _pref_change(m, ctx, sp, ts, sent):
     return [Candidate("SELF", "prefers", clean_value(m.group("val")), 0.88, "pref_change")]
 
 
-@pattern("switched_to", rf"\b(?:i'?ve|i have)\s+(?:switched|moved)\s+to\s+(?P<val>[a-zA-Z][\w' +#.-]{{1,44}}?)(?=[,.!?]|$|\s+(?:but|though|and)\b)")
+@pattern("switched_to", rf"\b(?:i'?ve|i have|i)\s+(?:switched|moved)\s+to\s+(?P<val>[a-zA-Z][\w' +#.-]{{1,44}}?)(?=[,.!?]|$|\s+(?:but|though|and)\b)")
 def _switched(m, ctx, sp, ts, sent):
     return [Candidate("SELF", "prefers", clean_value(m.group("val")), 0.88, "switched_to")]
+
+
+@pattern("switched_from_to", rf"\b(?:switched|shifted|moved|changed)\s+from\s+[a-zA-Z][\w' +#.-]{{1,44}}?\s+to\s+(?P<val>[a-zA-Z][\w' +#.-]{{1,44}}?)(?=[,.!?]|$|\s+(?:but|though|and|for)\b)")
+def _switched_from_to(m, ctx, sp, ts, sent):
+    return [Candidate("SELF", "prefers", clean_value(m.group("val")), 0.86, "switched_from_to")]
+
+
+@pattern("committed_to_pref", rf"\b(?:fully\s+)?(?:committed to|settled on|sticking with|gone with|going with)\s+(?P<val>[a-zA-Z][\w' +#.-]{{1,44}}?)(?=[,.!?]|$|\s+(?:but|though|and|for|now)\b)")
+def _committed_pref(m, ctx, sp, ts, sent):
+    return [Candidate("SELF", "prefers", clean_value(m.group("val")), 0.82, "committed_to_pref")]
+
+
+@pattern("ditched_for", rf"\b(?:i\s+)?ditched\s+[a-zA-Z][\w' +#.-]{{1,44}}?\s+for\s+(?P<val>[a-zA-Z][\w' +#.-]{{1,44}}?)(?=[,.!?]|$|\s+(?:but|though|and|for)\b)")
+def _ditched_for(m, ctx, sp, ts, sent):
+    return [Candidate("SELF", "prefers", clean_value(m.group("val")), 0.84, "ditched_for")]
 
 
 @pattern("more_of_a", rf"\bi'?m\s+more\s+of\s+a\s+(?P<val>{LOWERPH})\s+(?:person|guy|girl|fan|drinker|person\s+now)")
@@ -367,6 +393,16 @@ def _skill_have(m, ctx, sp, ts, sent):
     return out
 
 
+@pattern("skill_comfortable", rf"\bi'?m\s+(?:comfortable|familiar|experienced|hands-on)\s+with\s+(?P<val>[A-Za-z+#.][\w+#.]*(?:\s*(?:,\s*(?:and\s+)?|\band\b|&\s*)\s*[A-Za-z+#.][\w+#.]*)*)")
+def _skill_comfortable(m, ctx, sp, ts, sent):
+    out = []
+    for part in re.split(r"\s*(?:,\s*(?:and\s+)?|\band\b|&)\s*", clean_value(m.group("val"))):
+        part = part.strip().strip(',').strip()
+        if len(part) > 1 and part.lower() not in ("it", "that", "this", "them"):
+            out.append(Candidate("SELF", "has_skill", part, 0.82, "skill_comfortable"))
+    return out
+
+
 @pattern("skill_mine", rf"\bmy\s+skills?\s+(?:include|includes|are|:)\s*(?P<val>[A-Za-z+#.][\w+#.]*)(?=[.!?]|$)")
 def _skill_mine(m, ctx, sp, ts, sent):
     # "My skills include welding." The end-anchor lookahead keeps
@@ -397,7 +433,7 @@ def _speaks(m, ctx, sp, ts, sent):
 
 
 # --- personal ---------------------------------------------------------------
-@pattern("birthday", rf"\bmy birthday is\s+(?P<val>[^,.!?]{{3,30}})|\bi was born on\s+(?P<val2>[^,.!?]{{3,30}})")
+@pattern("birthday", rf"\b(?:my birthday|my bday)\s+(?:is|lands on|falls on)\s+(?P<val>[^,.!?]{{3,30}})|\bi was born on\s+(?P<val2>[^,.!?]{{3,30}})")
 def _birthday(m, ctx, sp, ts, sent):
     raw = m.group("val") or m.group("val2") or ""
     v = clean_value(raw)
@@ -468,12 +504,18 @@ def _works_on(m, ctx, sp, ts, sent):
     return [Candidate("SELF", "works_on", v, 0.88, "works_on")] if v else []
 
 
+@pattern("focused_on_project", rf"\bi'?m\s+(?:currently\s+)?(?:pouring my energy into|focused on|focusing on|spending my time on)\s+(?P<val>{ORG})")
+def _focused_on(m, ctx, sp, ts, sent):
+    v = clean_value(m.group("val"))
+    return [Candidate("SELF", "works_on", v, 0.84, "focused_on_project")] if v else []
+
+
 @pattern("building", rf"\b(?:we'?re|we are|i'?m|i am)\s+(?:currently\s+)?building\s+(?P<val>{ORG})")
 def _building(m, ctx, sp, ts, sent):
     return [Candidate("SELF", "works_on", clean_value(m.group("val")), 0.85, "building")]
 
 
-@pattern("completed", rf"\b(?:we|i)\s+(?:shipped|launched|finished|completed|released|deployed)\s+(?:the\s+)?(?P<val>{ORG})")
+@pattern("completed", rf"\b(?:we|i)\s+(?:shipped|launched|finished|completed|released|deployed|wrapped up|closed out|wound up)\s+(?:the\s+)?(?P<val>{ORG})")
 def _completed(m, ctx, sp, ts, sent):
     v = clean_value(m.group("val"))
     return [Candidate("SELF", "completed", v, 0.88, "completed",
@@ -601,6 +643,11 @@ def _instruction(m, ctx, sp, ts, sent):
 def _from_now_on(m, ctx, sp, ts, sent):
     return [Candidate("SELF", "instruction", "from now on " + clean_value(m.group("val")),
                       0.78, "from_now_on")]
+
+
+@pattern("keep_responses_short", rf"\b(?:please\s+)?(?:keep|make)\s+(?:(?:your|my|the|our)\s+)?(?:answers|responses|replies|messages|things|stuff|chats|conversations|it)\s+(?:short|brief|concise|to the point)\b")
+def _keep_short(m, ctx, sp, ts, sent):
+    return [Candidate("SELF", "instruction", "keep responses brief", 0.78, "keep_responses_short")]
 
 
 # --- assistant (second person about the user) --------------------------------

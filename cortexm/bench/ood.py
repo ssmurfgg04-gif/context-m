@@ -371,7 +371,7 @@ def run_ood_eval(corpus: Corpus, personas: list, style: str,
                 per_ability[ability] += score
                 details.append({"ability": ability, "question": probe.question,
                                 "score": score, "detail": detail,
-                                "context": out["context_block"][:600]})
+                                "context": out["context_block"][:4000]})
         overall = round(sum(per_ability.values()) / max(n_q, 1), 4)
         per_ability = {a: round(per_ability[a] / max(counts[a], 1), 4)
                        for a in ABILITIES if counts[a]}
