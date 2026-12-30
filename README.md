@@ -23,6 +23,10 @@
 - **Mem0 drop-in API** — swap `from mem0 import Memory` → `from cortexm import Memory`
 - **Single `.db` file** — easy to back up, inspect, and version
 
+<p align="center">
+  <img src="assets/demo.gif" width="100%" alt="cortexm demo — offline ingest and BLAKE3-verified recall in milliseconds" />
+</p>
+
 ---
 
 ## Quick Start (MCP Server)
