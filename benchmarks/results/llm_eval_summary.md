@@ -1,6 +1,6 @@
 # LLM-judge evaluation
 
-_backend: `gemini` — generated 2026-08-28 14:46 UTC_
+_backend: `gemini` — generated 2026-12-30 04:18 UTC_
 
 ### OOD judge cross-check
 
@@ -14,14 +14,14 @@ _backend: `gemini` — generated 2026-08-28 14:46 UTC_
 ### Real-GitHub track — μ=0 extractor vs LLM reference extractor
 
 - threads: **5**, comments: **150**
-- μ=0: **258 facts**, 8.81 ms/comment, $0.0 cost
-- LLM reference: **173 facts**, 0.33 ms/comment, 89748 tokens, model `gemini:gemini-3.5-flash-lite`
-- recall vs LLM reference: **0.052**
-- precision vs LLM reference: **0.0581**
+- μ=0: **25 facts**, 2.26 ms/comment, $0.0 cost
+- LLM reference: **0 facts**, 1031.58 ms/comment, 0 tokens, model `None`
+- recall vs LLM reference: **0.0**
+- precision vs LLM reference: **0.0**
 
 ### Real-GitHub track — retrieval graded by the LLM judge
 
-- questions: **17**
-- overall: **0.2353**
-- answerable: **0.0** | abstention: **1.0**
-- judge model(s): `['gemini:gemini-3.5-flash-lite']`
+- questions: **0**
+- overall: **None**
+- answerable: **None** | abstention: **None**
+- judge model(s): `[]`

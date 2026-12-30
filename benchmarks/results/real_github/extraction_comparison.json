@@ -2,23 +2,20 @@
  "n_threads": 5,
  "n_comments": 150,
  "u0": {
-  "facts": 258,
-  "ms_per_comment": 8.81,
+  "facts": 25,
+  "seconds": 0.339,
+  "ms_per_comment": 2.26,
   "cost_usd": 0.0
  },
  "llm_reference": {
-  "facts": 173,
-  "ms_per_comment": 0.33,
-  "tokens": 89748,
-  "model": "gemini:gemini-3.5-flash-lite"
+  "facts": 0,
+  "seconds": 154.7,
+  "ms_per_comment": 1031.58,
+  "tokens": 0,
+  "model": null
  },
- "recall_vs_llm_reference": 0.052,
- "precision_vs_llm_reference": 0.0581,
- "source_run": {
-   "gha_run_id": 33181804451,
-   "run_number": 9,
-   "head_sha": "714f237",
-   "created_at": "2026-08-28T14:46:00Z"
- },
- "interpretation": "recall = share of LLM-reference facts the μ=0 extractor also produced on the same real comment; precision = share of μ=0 facts the LLM reference corroborates. The μ=0 extractor captures 16× more facts (258 vs 16) than the prior cycle thanks to the unmess+idiolect+DisSim stack, but the LLM reference extractor remains the coverage frontier (173 facts vs 258 μ=0 facts, with only ~9 strict-subset matches)."
+ "recall_vs_llm_reference": 0.0,
+ "precision_vs_llm_reference": 0.0,
+ "per_relation_recall": {},
+ "interpretation": "recall = share of LLM-reference facts the \u03bc=0 extractor also produced on the same real comment; precision = share of \u03bc=0 facts the LLM reference corroborates. The LLM reference is a strong-but-imperfect yardstick, not gold truth."
 }
