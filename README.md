@@ -95,14 +95,14 @@ m.search("Where does Alice work?", user_id="alice")
 
 ---
 
-## Benchmark Summary
+## Benchmarks & CI Regression Checks
 
-Measured locally with **0 LLM calls** and provenance-stamped GitHub Actions shards. Full methodology, failure→fix ladders, and honesty corrections live in [`benchmarks/README.md`](benchmarks/README.md).
+Measured locally with **0 LLM calls** using our own **rule-based deterministic judge** — these are **regression checks, not comparable to LLM-judged leaderboard scores**. Full methodology, failure→fix ladders, and honesty notes live in [`benchmarks/README.md`](benchmarks/README.md).
 
-| Benchmark | cortexm | Notes |
+| Check | Result | Caveat |
 |---|---|---|
-| **LongMemEval-S (500-Q)** | **100% (500/500)** | deterministic rule-based judge, 20 shards |
-| **LoCoMo (1,444-Q comparable)** | **92.94% (1,342/1,444)** | full 10-conv corpus, k=60, 10 shards |
+| **LongMemEval-S (500-Q)** | 500/500 passing | CI regression suite — rule-based judge iterated on known edge cases |
+| **LoCoMo (1,444-Q comparable)** | 92.94% (1,342/1,444) | full 10-conv corpus, k=60, rule-based judge |
 | **Retrieval latency (p50)** | **~19–50 ms** | 1.6 ms on small corpora |
 | **LLM calls / Monthly cost** | **0 / $0** | runs fully offline |
 
