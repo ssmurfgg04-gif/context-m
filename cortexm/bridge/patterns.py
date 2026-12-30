@@ -134,7 +134,7 @@ def _name(m, ctx, sp, ts, sent):
     return out
 
 
-@pattern("called", rf"\b(?:i am called|i'm called|call me|i go by|you can call me)\s+(?P<val>{NAME})")
+@pattern("called", rf"\b(?:i am called|i'm called|call me|i go by|you can call me|going by)\s+(?P<val>{NAME})")
 def _called(m, ctx, sp, ts, sent):
     v = clean_value(m.group("val"))
     rel = "name" if ctx.subject_name is None else "alias"
@@ -159,10 +159,22 @@ def _works(m, ctx, sp, ts, sent):
          rf"\bi\s+(?:(?:just|finally|recently|recently\s+just)?\s+)?"
          rf"(?:joined|started(?:\s+working)?\s+at|got a job at|moved to a job at"
          rf"|(?:took|accepted|landed)\s+an?\s+(?:position|job|role|offer)\s+at"
-         rf"|signed\s+with)\s+{WORK_AT}")
+         rf"|signed\s+with|moved on to|ended up at)\s+{WORK_AT}")
+@pattern("joined_org_contracted",
+         rf"\bi(?:'ve| have)\s+(?:moved on to|ended up at|joined|started at)\s+{WORK_AT}")
 def _joined(m, ctx, sp, ts, sent):
     v = clean_value(m.group("val"))
     return [Candidate("SELF", "works_at", v, 0.92, "joined_org",
+                      valid_from=date_in(sent, ts))]
+
+
+@pattern("now_at_org",
+         rf"\b(?:i'?m\s+(?:currently\s+)?(?:finding my stride|settling in|starting out|diving into\s+\w+(?:\s+\w+){{0,2}}|doing\s+\w+(?:\s+\w+){{0,2}})\s+at"
+         rf"|my new\s+(?:job|role|gig|position)\s+is\s+at"
+         rf"|i'?ve\s+(?:landed|ended up)\s+at)\s+{WORK_AT}")
+def _now_at_org(m, ctx, sp, ts, sent):
+    v = clean_value(m.group("val"))
+    return [Candidate("SELF", "works_at", v, 0.9, "now_at_org",
                       valid_from=date_in(sent, ts))]
 
 
@@ -178,6 +190,15 @@ def _left(m, ctx, sp, ts, sent):
     v = clean_value(m.group("val"))
     vf = date_in(sent, ts)
     return [Candidate("SELF", "left", v, 0.9, "left_org", valid_from=vf,
+                      retraction=True)]
+
+
+@pattern("wrapped_up_at",
+         rf"\b(?:wrapping up|wrapped up|finished up|done|moving on from|stepped away from|parted ways with)\s+(?:at|with|from)?\s*(?P<val>{ORG})")
+def _wrapped_up(m, ctx, sp, ts, sent):
+    v = clean_value(m.group("val"))
+    vf = date_in(sent, ts)
+    return [Candidate("SELF", "left", v, 0.85, "wrapped_up_at", valid_from=vf,
                       retraction=True)]
 
 

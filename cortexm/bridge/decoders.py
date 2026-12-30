@@ -107,6 +107,34 @@ class LLMPromptDecoder:
         real_facts = [f for f in facts if f.relation != "mentioned"]
         anchor_facts = [f for f in facts if f.relation == "mentioned"]
 
+        # Resolve opaque subject IDs (e.g. user:user0) to a human name so
+        # downstream LLM judges/readers can map questions to facts.
+        name_cache: dict[str, str] = {}
+        def _display_subject(subj: str) -> str:
+            if not subj or not subj.startswith("user:"):
+                return subj
+            if subj in name_cache:
+                return name_cache[subj]
+            name = None
+            if store is not None:
+                try:
+                    row = store.conn.execute(
+                        "SELECT value FROM facts WHERE user_id=? AND relation IN ('name','alias') AND is_active=1 ORDER BY confidence DESC, tx_from DESC LIMIT 1",
+                        (subj.replace("user:", "", 1),),
+                    ).fetchone()
+                    if row:
+                        name = row[0]
+                except Exception:
+                    name = None
+            name_cache[subj] = name or subj
+            return name_cache[subj]
+
+        def _display_fact(f) -> str:
+            subj = _display_subject(f.subject)
+            if subj == f.subject:
+                return f.display()
+            return f"({subj}, {f.relation}, {f.value})"
+
         def _fmt_fact(f) -> str:
             chunk = store.get_chunk(f.source_id) if (
                 store and f.source_id) else None
@@ -121,7 +149,7 @@ class LLMPromptDecoder:
                 else:
                     snippet = raw[:SNIPPET_MAX] + "..."
             return (
-                f"- {f.display()} [valid {f.valid_window()}; "
+                f"- {_display_fact(f)} [valid {f.valid_window()}; "
                 f"learned {f.tx_from[:10]}; conf {f.confidence:.2f}; "
                 f"id {f.id[:8]}; src #{f.source_hash[:8]}; \"{snippet}\"]")
 

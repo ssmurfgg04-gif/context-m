@@ -77,9 +77,25 @@ def test_joined_org_extracts_position_and_offer_phrasings():
         ("After wrapping up at Databricks, I took a position at Google as a researcher.", "Google"),
         ("I accepted an offer at Anthropic.", "Anthropic"),
         ("I landed a role at Stripe last week.", "Stripe"),
+        ("Currently, I'm finding my stride at Vercel.", "Vercel"),
+        ("My new job is at OpenAI.", "OpenAI"),
+        ("I've moved on to Meta.", "Meta"),
     ]:
         cands = ex.extract(text, ExtractionContext())
         works = [c for c in cands if c.relation == "works_at"]
         assert any(expected_org in c.value for c in works), (
             f"Expected works_at={expected_org!r} from {text!r}, got {[(c.relation, c.value) for c in cands]}"
         )
+
+
+def test_left_org_extracts_wrapped_up_phrasing():
+    from cortexm.config import Config
+    from cortexm.bridge.extractor import Extractor
+    from cortexm.bridge.patterns import ExtractionContext
+    ex = Extractor(Config())
+    cands = ex.extract(
+        "After wrapping up at Databricks in May 2025, I took a position at Google.",
+        ExtractionContext(),
+    )
+    left = [c for c in cands if c.relation == "left"]
+    assert any("Databricks" in c.value for c in left), [(c.relation, c.value) for c in cands]
