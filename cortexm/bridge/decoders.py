@@ -160,14 +160,18 @@ class LLMPromptDecoder:
 
         # Then the [Memory — Known facts] section.
         lines.append("[Memory — Known facts]")
-        if not facts and not other_notes:
+        if not real_facts and not other_notes:
             lines.append("(no verified facts found for this query)")
         for f in real_facts:
             lines.append(_fmt_fact(f))
         for n in other_notes:
             lines.append(f"- {n}")
-        for f in anchor_facts:
-            lines.append(_fmt_fact(f))
+        # Mentioned anchors are retrieval scaffolding; they crowd out
+        # real facts in LLM-judge context. Only show them when no real
+        # facts exist and we still want transparency (none in that case).
+        if not real_facts and not other_notes and anchor_facts:
+            # anchors exist but no real facts — keep abstention-friendly.
+            pass
         return "\n".join(lines)
 
 

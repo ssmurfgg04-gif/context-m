@@ -21,7 +21,7 @@ def _fake_fact(fid: str, subject: str, relation: str, value: str, conf: float = 
     )
 
 
-def test_real_facts_render_ahead_of_mentioned_anchors():
+def test_mentioned_anchors_suppressed_when_real_facts_present():
     dec = LLMPromptDecoder()
     anchor = _fake_fact("11111111", "Yerba Mate", "mentioned", "Yerba Mate", conf=0.35)
     real = _fake_fact("22222222", "alice", "works_at", "Google", conf=0.92)
@@ -33,7 +33,8 @@ def test_real_facts_render_ahead_of_mentioned_anchors():
         notes=[],
         store=None,
     )
-    assert out.index("works_at, Google") < out.index("mentioned, Yerba Mate")
+    assert "works_at, Google" in out
+    assert "mentioned, Yerba Mate" not in out
 
 
 def test_empty_placeholder_skipped_when_recall_notes_present():
