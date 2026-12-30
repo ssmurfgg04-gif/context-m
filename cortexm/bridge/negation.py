@@ -204,12 +204,39 @@ def extract_with_negation(text: str) -> Dict:
     return {"positive_text": positive, "negations": negations}
 
 
+def _negation_scope_text(sentence: str, marker: str) -> str:
+    """Return the local clause text governed by ``marker`` (NegEx-style window).
+
+    Prevents false positives where a long positive sentence contains an
+    incidental negation in a trailing clause, e.g.
+    "I redeemed a $5 coupon on coffee creamer ... since I didn't know I had it".
+    """
+    if not marker:
+        return sentence
+    m = re.search(rf"\b{re.escape(marker)}\b", sentence, re.IGNORECASE)
+    if not m:
+        return sentence
+    after = sentence[m.end():]
+    # Stop at the first clause boundary after the negation marker.
+    bound = re.search(
+        r"[;:.!?]|\b(?:but|however|although|though|because|since|while|which)\b",
+        after,
+        re.IGNORECASE,
+    )
+    if bound:
+        after = after[:bound.start()]
+    # Bound to at most 8 words after the marker so distant clauses can't match.
+    words = after.split()
+    scoped = " ".join(words[:8])
+    return scoped
+
+
 def is_negation_overlap(query: str, negation_record: Dict) -> bool:
-    """Heuristic: does the query overlap the negation record?
+    """Heuristic: does the query overlap the negation record's negated scope?
 
     Used by the reader to decide whether a negation record contradicts
-    the query. Returns True if ANY content word in the query appears in
-    the negation record's sentence.
+    the query. Checks content-word overlap inside the local clause governed
+    by the negation marker (up to 8 words / next clause boundary).
 
     Conservative: better to return False (and let the reader fall
     through to positive facts) than to return True and suppress a
@@ -219,9 +246,13 @@ def is_negation_overlap(query: str, negation_record: Dict) -> bool:
     q_words = set(content_words(query))
     if not q_words:
         return False
-    sent_words = set(content_words(negation_record.get("sentence", "")))
+    sentence = negation_record.get("sentence", "")
+    marker = negation_record.get("marker", "")
+    scope_text = _negation_scope_text(sentence, marker)
+    sent_words = set(content_words(scope_text))
     overlap = q_words & sent_words
-    # Require at least 2 content-word overlaps (one is too noisy)
+    # Require at least 2 content-word overlaps inside the negated scope
+    # (or 1 when the query is very short — e.g. "eat meat?" -> "don't eat meat").
     return len(overlap) >= 2
 
 

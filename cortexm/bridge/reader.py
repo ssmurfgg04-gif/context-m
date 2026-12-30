@@ -1021,6 +1021,13 @@ class MemoryReader:
                     snippet = _query_relevant_window(
                         chunk_row["text"], query,
                         max_chars=300)
+                    ts = (chunk_row.get("ts") or "")[:10]
+                    if ts and re.search(
+                        r"\b(?:yesterday|today|tomorrow|last\s+(?:week|month|year|night|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|ago)\b",
+                        snippet,
+                        re.IGNORECASE,
+                    ):
+                        snippet = f"[{ts}] {snippet}"
                     chunk_recall_notes.append(
                         f"RECALL from thread: {snippet}")
         elif chunk_recall_scores:
@@ -1044,6 +1051,13 @@ class MemoryReader:
                         snippet = _query_relevant_window(
                             chunk_row["text"], query,
                             max_chars=300)
+                        ts = (chunk_row.get("ts") or "")[:10]
+                        if ts and re.search(
+                            r"\b(?:yesterday|today|tomorrow|last\s+(?:week|month|year|night|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|ago)\b",
+                            snippet,
+                            re.IGNORECASE,
+                        ):
+                            snippet = f"[{ts}] {snippet}"
                         chunk_recall_notes.append(
                             f"RECALL from thread: {snippet}")
                     continue
