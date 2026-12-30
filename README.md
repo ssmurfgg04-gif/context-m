@@ -29,7 +29,7 @@
 
 ---
 
-## Quick Start (MCP Server)
+## Quick Start
 
 Install once:
 
@@ -39,8 +39,21 @@ pip install cortexm
 pipx install cortexm
 ```
 
-Add to your MCP config (**Claude Code**, **Cursor**, **Codex**, or **Antigravity**):
+### 1-Command MCP Setup
 
+Copy-paste into your agent client:
+
+**Claude Code** (1-command CLI):
+```bash
+claude mcp add cortexm -- cortexm serve
+```
+
+**Codex** (1-command CLI):
+```bash
+codex mcp add cortexm -- cortexm serve
+```
+
+**Cursor** (`.cursor/mcp.json` or `~/.cursor/mcp.json`):
 ```json
 {
   "mcpServers": {
@@ -52,7 +65,19 @@ Add to your MCP config (**Claude Code**, **Cursor**, **Codex**, or **Antigravity
 }
 ```
 
-## Quick Start (Python — Mem0 Drop-In)
+**Antigravity** (`~/.gemini/antigravity/mcp_config.json`):
+```json
+{
+  "mcpServers": {
+    "cortexm": {
+      "command": "cortexm",
+      "args": ["serve"]
+    }
+  }
+}
+```
+
+### Python (Mem0 Drop-In)
 
 ```python
 from cortexm import Memory

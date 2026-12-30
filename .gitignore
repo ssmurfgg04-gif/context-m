@@ -59,3 +59,6 @@ benchmarks/results/codegraph_review.json
 # v0.5.2: canonical benchmark data (277MB, downloaded on demand)
 data/
 upload/
+
+# Local-only archived scratchpads (kept on disk, not on GitHub)
+/docs/archive/
