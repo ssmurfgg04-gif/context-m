@@ -66,3 +66,20 @@ def test_negation_overlap_rejects_trailing_clause_false_positive():
 def test_negation_overlap_keeps_true_negation():
     tp = {"sentence": "I don't eat red meat or dairy anymore.", "marker": "don't"}
     assert is_negation_overlap("Do I eat red meat?", tp) is True
+
+
+def test_joined_org_extracts_position_and_offer_phrasings():
+    from cortexm.config import Config
+    from cortexm.bridge.extractor import Extractor
+    from cortexm.bridge.patterns import ExtractionContext
+    ex = Extractor(Config())
+    for text, expected_org in [
+        ("After wrapping up at Databricks, I took a position at Google as a researcher.", "Google"),
+        ("I accepted an offer at Anthropic.", "Anthropic"),
+        ("I landed a role at Stripe last week.", "Stripe"),
+    ]:
+        cands = ex.extract(text, ExtractionContext())
+        works = [c for c in cands if c.relation == "works_at"]
+        assert any(expected_org in c.value for c in works), (
+            f"Expected works_at={expected_org!r} from {text!r}, got {[(c.relation, c.value) for c in cands]}"
+        )

@@ -157,7 +157,9 @@ def _works(m, ctx, sp, ts, sent):
 
 @pattern("joined_org",
          rf"\bi\s+(?:(?:just|finally|recently|recently\s+just)?\s+)?"
-         rf"(?:joined|started(?:\s+working)?\s+at|got a job at|moved to a job at)\s+{WORK_AT}")
+         rf"(?:joined|started(?:\s+working)?\s+at|got a job at|moved to a job at"
+         rf"|(?:took|accepted|landed)\s+an?\s+(?:position|job|role|offer)\s+at"
+         rf"|signed\s+with)\s+{WORK_AT}")
 def _joined(m, ctx, sp, ts, sent):
     v = clean_value(m.group("val"))
     return [Candidate("SELF", "works_at", v, 0.92, "joined_org",
