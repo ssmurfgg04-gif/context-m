@@ -95,16 +95,21 @@ m.search("Where does Alice work?", user_id="alice")
 
 ---
 
-## Benchmarks & CI Regression Checks
+## Benchmarks & Honest Numbers
 
-Measured locally with **0 LLM calls** using our own **rule-based deterministic judge** — these are **regression checks, not comparable to LLM-judged leaderboard scores**. Full methodology, failure→fix ladders, and honesty notes live in [`benchmarks/README.md`](benchmarks/README.md).
+We run both an independent **LLM judge** (`gemini-3.5-flash-lite`) and our own **rule-based deterministic judge**. They measure very different things — full methodology, failure→fix ladders, and provenance live in [`benchmarks/README.md`](benchmarks/README.md).
 
-| Check | Result | Caveat |
+| Evaluation | Result | What it actually measures |
 |---|---|---|
-| **LongMemEval-S (500-Q)** | 500/500 passing | CI regression suite — rule-based judge iterated on known edge cases |
-| **LoCoMo (1,444-Q comparable)** | 92.94% (1,342/1,444) | full 10-conv corpus, k=60, rule-based judge |
+| **OOD LLM-judge (240 items)** | **22.3%** (`gemini-3.5-flash-lite`) | full-context recall vs 33.5% det judge (82.1% exact agreement) |
+| **LongMemEval top-1k chars (n=25)** | **12.0%** (`qwen2.5:3b-instruct`) | strict lower bound on top-1,000-char ranking |
+| **LoCoMo top-1k chars (n=25)** | **28.0%** (`qwen2.5:3b-instruct`) | strict lower bound on top-1,000-char ranking |
+| **LongMemEval-S CI suite (500-Q)** | 500/500 passing | deterministic regression check (rule-based judge, not leaderboard-comparable) |
+| **LoCoMo CI suite (1,444-Q)** | 92.94% (1,342/1,444) | full 10-conv corpus, k=60, rule-based judge |
 | **Retrieval latency (p50)** | **~19–50 ms** | 1.6 ms on small corpora |
 | **LLM calls / Monthly cost** | **0 / $0** | runs fully offline |
+
+> **Current focus:** ranking. Our deterministic retrieval finds facts reliably inside a `k=60` block, but top-1,000-char precision (12%–28%) shows the next major win is pushing the right fact to the very top of the context budget.
 
 ---
 

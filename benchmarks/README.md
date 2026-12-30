@@ -9,6 +9,22 @@ For Tier 1–4 benchmark tables and methodology, see also:
 
 ---
 
+## Independent LLM-Judge Results (2026-12-30)
+
+These runs evaluate **actual retrieved contexts** using independent LLM judges instead of our rule-based regression judge:
+
+| Evaluation | Items | Judge Model | LLM Score | Det Score | Notes |
+|---|---|---|---|---|---|
+| **OOD cross-check** (GH Actions run [`52677354359`](https://github.com/ssmurfgg04-gif/context-m/actions/runs/52677354359)) | 240 | `gemini-3.5-flash-lite` | **0.2229 (22.3%)** | 0.3354 (33.5%) | 82.1% exact agreement, 87.1% within 0.5 |
+| **LongMemEval `preview1000`** (local Ollama) | 25 | `qwen2.5:3b-instruct` | **3/25 (12.0%)** | 25/25 (100.0%) | First 1,000 chars only (strict lower bound on ranking) |
+| **LoCoMo `preview1000`** (local Ollama) | 25 | `qwen2.5:3b-instruct` | **7/25 (28.0%)** | 23/25 (92.0%) | First 1,000 chars only (strict lower bound on ranking) |
+
+> **Why the gap?**
+> 1. The deterministic judge is a rule-based regression suite, **not** comparable to LLM-judged leaderboards.
+> 2. On `preview1000`, saved JSON artifacts truncate `context_block_preview` to the first 1,000 characters, so answers ranked past char 1,000 are invisible to the local judge. That directly highlights our highest-leverage improvement: **top-1,000-char ranking**.
+
+---
+
 ## Canonical LongMemEval — μ=0, $0, on a 4GB laptop
 
 | Metric | cortexm v0.6.5.1 (measured) | MemPalace (honest E2E) |
