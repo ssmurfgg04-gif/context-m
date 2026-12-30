@@ -1,6 +1,6 @@
 # Examples
 
-Offline, deterministic scripts demonstrating `cortexm` features without external API keys. Run any script from the repository root with `python examples/<file>.py`.
+Offline, deterministic scripts demonstrating `cortexm` features without external API keys. Install the package once from the repository root with `pip install -e .`, then run any script with `python examples/<file>.py`.
 
 | Script | What it demonstrates |
 | --- | --- |
