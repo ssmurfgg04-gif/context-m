@@ -66,7 +66,7 @@ python scripts/run_beam10m_benchmark.py --config all
 - Use the deterministic judge (`--judge det`) for local runs; reserve
   the Gemini judge (`--judge gemini`) for CI — it costs tokens and is
   rate-limited.
-- The full suite must be green before push. The worklog at `worklog.md`
+- The full suite must be green before push. The worklog at `docs/archive/worklog.md`
   records the last green count.
 
 ## Security considerations
@@ -100,14 +100,14 @@ python scripts/run_beam10m_benchmark.py --config all
   are auto-closed by `.github/workflows/pr-gate.yml` (Mem0-style gate).
   "Closed does not mean rejected" — see CONTRIBUTING.md.
 - Squash-merge only; one commit per PR.
-- Update `worklog.md` with a new section appended at the bottom
+- Update `docs/archive/worklog.md` with a new section appended at the bottom
   (template in CONTRIBUTING.md). The worklog is the canonical history.
 
 ## Dev environment tips
 
 - Run `python -m cortexm.cli doctor` after first install to verify SIMD
   kernels, SQLite version, and optional deps (BLAKE3, cryptography).
-- The worklog at `worklog.md` is the canonical history of what's been
+- The worklog at `docs/archive/worklog.md` is the canonical history of what's been
   tried — read it before designing a non-trivial change.
 - `docs/ARCHITECTURE.md`, `docs/METHODOLOGY.md`, `docs/BENCHMARKS.md`
   are the three docs that answer most "why" questions.

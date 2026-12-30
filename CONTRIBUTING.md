@@ -11,7 +11,7 @@ between you and the maintainers. It is short on purpose.
 ## Code of conduct
 
 Be specific, be honest, be kind. The repo records what was tried and
-what failed in `worklog.md`; disagreements are welcome, ad-hominem
+what failed in `docs/archive/worklog.md`; disagreements are welcome, ad-hominem
 attacks are not.
 
 ## Issues
@@ -33,7 +33,7 @@ attacks are not.
 - Squash-merge only; one commit per PR.
 - The full test suite must be green before push:
   `pytest -x` from the repo root.
-- Update `worklog.md` (template below) with what you changed, why, and
+- Update `docs/archive/worklog.md` (template below) with what you changed, why, and
   any honest benchmark numbers if you touched the retrieval path.
 
 ## PR Gate
@@ -73,7 +73,7 @@ rules are the escape hatch.
 
 ### 1. Read before you write
 
-- Read `worklog.md` (last 200 lines at minimum) before any non-trivial
+- Read `docs/archive/worklog.md` (last 200 lines at minimum) before any non-trivial
   change. The worklog records what was tried and what failed. You will
   reproduce a previous failure if you skip this.
 - Read `docs/FAILURE_MODES.md` before touching the extractor — it
@@ -128,7 +128,7 @@ rules are the escape hatch.
 
 ### 6. Worklog protocol
 
-Append (do not overwrite) a new section to `worklog.md` using this
+Append (do not overwrite) a new section to `docs/archive/worklog.md` using this
 template:
 
 ```markdown
@@ -152,12 +152,12 @@ next section — do not edit the previous one.
 ### 7. When in doubt, don't
 
 If you are about to make a change and you cannot find prior art in
-`worklog.md` or `docs/`, stop. Open an issue, describe the change, and
+`docs/archive/worklog.md` or `docs/`, stop. Open an issue, describe the change, and
 wait for the `accepted` label. The repo rewards patience.
 
 ## Worklog template for human contributors
 
-Same template as above (§6). Paste it at the bottom of `worklog.md`
+Same template as above (§6). Paste it at the bottom of `docs/archive/worklog.md`
 when your PR is ready for review. The reviewer will read the worklog
 entry before reading the diff.
 
