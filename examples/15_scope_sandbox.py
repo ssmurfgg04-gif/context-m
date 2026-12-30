@@ -1,4 +1,4 @@
-"""Example 11 — InjecMEM scope sandbox: agent/user memory isolation.
+"""Example 15 — InjecMEM scope sandbox: agent/user memory isolation.
 
 The threat: a compromised agent writes poisoned facts while working on a
 user's behalf. Without isolation those facts silently surface in the
