@@ -101,11 +101,13 @@ class LLMPromptDecoder:
                 lines.append(f"- {text}")
             lines.append("")  # blank line separator
 
-        # Then the [Memory — Known facts] section.
-        lines.append("[Memory — Known facts]")
-        if not facts and not other_notes:
-            lines.append("(no verified facts found for this query)")
-        for f in facts:
+        # Partition real structured facts ahead of low-signal 'mentioned'
+        # retrieval-scaffolding anchors so they don't occupy the top of the
+        # context budget.
+        real_facts = [f for f in facts if f.relation != "mentioned"]
+        anchor_facts = [f for f in facts if f.relation == "mentioned"]
+
+        def _fmt_fact(f) -> str:
             chunk = store.get_chunk(f.source_id) if (
                 store and f.source_id) else None
             snippet = ""
@@ -118,12 +120,26 @@ class LLMPromptDecoder:
                         raw, query, max_chars=SNIPPET_MAX)
                 else:
                     snippet = raw[:SNIPPET_MAX] + "..."
-            lines.append(
+            return (
                 f"- {f.display()} [valid {f.valid_window()}; "
                 f"learned {f.tx_from[:10]}; conf {f.confidence:.2f}; "
                 f"id {f.id[:8]}; src #{f.source_hash[:8]}; \"{snippet}\"]")
+
+        # Skip empty placeholder header when raw recall evidence is already
+        # present above, saving top-of-context budget.
+        if not facts and not other_notes and recall_notes:
+            return "\n".join(lines).rstrip()
+
+        # Then the [Memory — Known facts] section.
+        lines.append("[Memory — Known facts]")
+        if not facts and not other_notes:
+            lines.append("(no verified facts found for this query)")
+        for f in real_facts:
+            lines.append(_fmt_fact(f))
         for n in other_notes:
             lines.append(f"- {n}")
+        for f in anchor_facts:
+            lines.append(_fmt_fact(f))
         return "\n".join(lines)
 
 
