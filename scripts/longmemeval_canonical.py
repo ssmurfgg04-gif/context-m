@@ -439,7 +439,7 @@ def run_canonical(n_per_type: int = 5,
             "ingest_s": round(t_ingest, 2),
             "retrieve_s": round(t_ret, 2),
             "judge_strategy": strategy,
-            "context_block_preview": cb[:1000],
+            "context_block_preview": cb[:4000],
             "det_correct": det_correct,
             "gemini_correct": gem_correct,
         })

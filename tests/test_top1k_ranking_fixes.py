@@ -1,0 +1,68 @@
+"""Regression tests for top-of-context ranking & noise fixes."""
+from types import SimpleNamespace
+
+from cortexm.bridge.decoders import LLMPromptDecoder
+from cortexm.bridge.negation import is_negation_overlap
+from cortexm.bridge.reader import MemoryReader
+
+
+def _fake_fact(fid: str, subject: str, relation: str, value: str, conf: float = 0.9):
+    return SimpleNamespace(
+        id=fid,
+        subject=subject,
+        relation=relation,
+        value=value,
+        source_id="",
+        source_hash="a1b2c3d4e5f6",
+        confidence=conf,
+        tx_from="2026-12-30T00:00:00Z",
+        display=lambda: f"({subject}, {relation}, {value})",
+        valid_window=lambda: "2026-12-30→∞",
+    )
+
+
+def test_real_facts_render_ahead_of_mentioned_anchors():
+    dec = LLMPromptDecoder()
+    anchor = _fake_fact("11111111", "Yerba Mate", "mentioned", "Yerba Mate", conf=0.35)
+    real = _fake_fact("22222222", "alice", "works_at", "Google", conf=0.92)
+    out = dec.render(
+        query="Where does Alice work?",
+        intent="current",
+        facts=[anchor, real],
+        scores={},
+        notes=[],
+        store=None,
+    )
+    assert out.index("works_at, Google") < out.index("mentioned, Yerba Mate")
+
+
+def test_empty_placeholder_skipped_when_recall_notes_present():
+    dec = LLMPromptDecoder()
+    out = dec.render(
+        query="What play did I see?",
+        intent="current",
+        facts=[],
+        scores={},
+        notes=["RECALL from thread: I saw The Glass Menagerie last Friday."],
+        store=None,
+    )
+    assert "(no verified facts found for this query)" not in out
+    assert "The Glass Menagerie" in out
+
+
+def test_negation_overlap_rejects_trailing_clause_false_positive():
+    fp = {
+        "sentence": (
+            "I actually redeemed a $5 coupon on coffee creamer last Sunday, "
+            "which was a nice surprise since I didn't know I had it in my email."
+        ),
+        "marker": "didn't",
+    }
+    assert is_negation_overlap(
+        "Where did I redeem a $5 coupon on coffee creamer?", fp
+    ) is False
+
+
+def test_negation_overlap_keeps_true_negation():
+    tp = {"sentence": "I don't eat red meat or dairy anymore.", "marker": "don't"}
+    assert is_negation_overlap("Do I eat red meat?", tp) is True

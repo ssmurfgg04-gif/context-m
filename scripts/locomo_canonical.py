@@ -441,7 +441,7 @@ def run_locomo_conversation(c: dict, conv_idx: int, *,
                 "evidence_chunks_added": n_evid,
                 "absolute_window_chunks_added": n_abs,
                 "speaker_chunks_added": n_speak,
-                "context_block_preview": cb[:1500],
+                "context_block_preview": cb[:4000],
             })
             n_done += 1
             flag = "+" if det_correct else "-"
