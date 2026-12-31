@@ -335,7 +335,7 @@ def _pref_change(m, ctx, sp, ts, sent):
     return [Candidate("SELF", "prefers", clean_value(m.group("val")), 0.88, "pref_change")]
 
 
-@pattern("switched_to", rf"\b(?:i'?ve|i have|i)\s+(?:switched|moved)\s+to\s+(?P<val>[a-zA-Z][\w' +#.-]{{1,44}}?)(?=[,.!?]|$|\s+(?:but|though|and)\b)")
+@pattern("switched_to", rf"\b(?:i'?ve|i have|i)\s+switched\s+to\s+(?P<val>[a-zA-Z][\w' +#.-]{{1,44}}?)(?=[,.!?]|$|\s+(?:but|though|and)\b)")
 def _switched(m, ctx, sp, ts, sent):
     return [Candidate("SELF", "prefers", clean_value(m.group("val")), 0.88, "switched_to")]
 
@@ -353,6 +353,11 @@ def _committed_pref(m, ctx, sp, ts, sent):
 @pattern("ditched_for", rf"\b(?:i\s+)?ditched\s+[a-zA-Z][\w' +#.-]{{1,44}}?\s+for\s+(?P<val>[a-zA-Z][\w' +#.-]{{1,44}}?)(?=[,.!?]|$|\s+(?:but|though|and|for)\b)")
 def _ditched_for(m, ctx, sp, ts, sent):
     return [Candidate("SELF", "prefers", clean_value(m.group("val")), 0.84, "ditched_for")]
+
+
+@pattern("replaced_with", rf"\b[a-zA-Z][\w' +#.-]{{1,44}}?\s+(?:has been|was|is|'s been)?\s*replaced\s+(?:with|by)\s+(?P<val>[a-zA-Z][\w' +#.-]{{1,44}}?)(?=[,.!?]|$|\s+(?:but|though|and|for|now)\b)")
+def _replaced_with(m, ctx, sp, ts, sent):
+    return [Candidate("SELF", "prefers", clean_value(m.group("val")), 0.82, "replaced_with")]
 
 
 @pattern("more_of_a", rf"\bi'?m\s+more\s+of\s+a\s+(?P<val>{LOWERPH})\s+(?:person|guy|girl|fan|drinker|person\s+now)")
@@ -533,6 +538,13 @@ def _used_work(m, ctx, sp, ts, sent):
 def _used_live(m, ctx, sp, ts, sent):
     v = clean_value(m.group("val"))
     return [Candidate("SELF", "lives_in", v, 0.7, "used_to_live",
+                      valid_to=date_in(sent, ts) or None)]
+
+
+@pattern("no_longer_live", rf"\b(?:i\s+)?(?:don'?t|do not|no longer)\s+(?:live|reside)\s+in\s+(?P<val>{ORG})")
+def _no_longer_live(m, ctx, sp, ts, sent):
+    v = clean_value(m.group("val"))
+    return [Candidate("SELF", "lives_in", v, 0.75, "no_longer_live",
                       valid_to=date_in(sent, ts) or None)]
 
 
