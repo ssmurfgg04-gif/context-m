@@ -338,6 +338,11 @@ def run_ood_eval(corpus: Corpus, personas: list, style: str,
         n_msgs += len(msgs)
         memory.add(payload, user_id=user_id, timestamp=date)
     memory.apply_rules()
+    try:
+        from cortexm.trace.consolidate import auto_supersede_contradictions
+        auto_supersede_contradictions(memory.store)
+    except Exception:
+        pass
     ingest_s = time.time() - t_ing
     stats = memory.stats()
     res.ingest = {

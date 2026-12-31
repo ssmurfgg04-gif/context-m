@@ -289,6 +289,15 @@ def _im_in(m, ctx, sp, ts, sent):
     return [Candidate("SELF", "lives_in", v, 0.7, "im_in")]
 
 
+@pattern("moved_from_to", rf"\b(?:i|we)\s+(?:moved|relocated)\s+from\s+(?P<origin>{ORG})\s+to\s+(?P<val>{ORG})")
+def _moved_from_to(m, ctx, sp, ts, sent):
+    origin = clean_value(m.group("origin"))
+    dest = clean_value(m.group("val"))
+    vf = date_in(sent, ts)
+    return [Candidate("SELF", "moved_to", dest, 0.94, "moved_from_to", valid_from=vf),
+            Candidate("SELF", "lives_in", origin, 0.75, "moved_from_to_origin", valid_to=vf)]
+
+
 @pattern("moved_to", rf"\b(?:i|we)\s+(?:moved|relocated|made the move|ended up moving)\s+to\s+(?P<val>{ORG})")
 def _moved(m, ctx, sp, ts, sent):
     v = clean_value(m.group("val"))
@@ -340,7 +349,7 @@ def _switched(m, ctx, sp, ts, sent):
     return [Candidate("SELF", "prefers", clean_value(m.group("val")), 0.88, "switched_to")]
 
 
-@pattern("switched_from_to", rf"\b(?:switched|shifted|moved|changed)\s+from\s+[a-zA-Z][\w' +#.-]{{1,44}}?\s+to\s+(?P<val>[a-zA-Z][\w' +#.-]{{1,44}}?)(?=[,.!?]|$|\s+(?:but|though|and|for)\b)")
+@pattern("switched_from_to", rf"\b(?:switched|shifted|changed)\s+from\s+[a-zA-Z][\w' +#.-]{{1,44}}?\s+to\s+(?P<val>[a-zA-Z][\w' +#.-]{{1,44}}?)(?=[,.!?]|$|\s+(?:but|though|and|for)\b)")
 def _switched_from_to(m, ctx, sp, ts, sent):
     return [Candidate("SELF", "prefers", clean_value(m.group("val")), 0.86, "switched_from_to")]
 
