@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import logging
+import re
 from datetime import datetime, timezone
 from typing import Iterable
 
@@ -393,6 +394,22 @@ _CONTRADICTION_GROUPS = {
     "occupation": "occupation",
 }
 
+_PREFERENCE_DOMAINS = {
+    "music": {"music", "song", "songs", "band", "bands", "rock", "jazz", "pop", "techno", "indie", "hip-hop", "hiphop", "rap", "classical", "metal", "folk", "blues", "punk", "lofi", "lo-fi"},
+    "drink": {"coffee", "espresso", "latte", "tea", "matcha", "beer", "wine", "drink", "water", "juice", "soda", "oat milk"},
+    "editor": {"vim", "neovim", "emacs", "vscode", "editor", "ide", "nano"},
+    "food": {"food", "pizza", "sushi", "ramen", "vegan", "vegetarian", "burger", "pasta"},
+}
+
+
+def _pref_domain(value: str) -> str | None:
+    v = (value or "").lower()
+    tokens = set(re.findall(r"[a-z0-9][a-z0-9+#.-]*", v))
+    for domain, keys in _PREFERENCE_DOMAINS.items():
+        if tokens & keys or any(k in v for k in keys if " " in k or "-" in k):
+            return domain
+    return None
+
 
 def auto_supersede_contradictions(store, user_id: str | None = None,
                                   dry_run: bool = False) -> int:
@@ -414,6 +431,10 @@ def auto_supersede_contradictions(store, user_id: str | None = None,
     to_supersede: list[str] = []
     for fid, uid, subj, rel, val, _tx in rows:
         grp = _CONTRADICTION_GROUPS.get(rel)
+        if not grp and rel == "prefers":
+            dom = _pref_domain(val or "")
+            if dom:
+                grp = f"prefers:{dom}"
         if not grp:
             continue
         key = (uid, subj.lower(), grp)

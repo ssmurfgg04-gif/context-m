@@ -281,12 +281,32 @@ def _home_base(m, ctx, sp, ts, sent):
     return [Candidate("SELF", "lives_in", v, 0.9, "home_base")]
 
 
+_LOC_STOP = {"fact","love","trouble","debt","charge","bed","school","town","here","there","general","theory","practice","pain","shape","time","business","touch","control","order","line","front","back","return","progress","place","motion","effect","turn","common","private","public","total","full","part","prison","hospital","therapy","recovery","hiding","danger","doubt","limbo","transit","hell","heaven","space","awe","shock","mind","sync","bloom","rut","flux","play","tears","debt"}
+
+
 @pattern("im_in", rf"\bi'?m\s+(?:currently\s+|now\s+)?in\s+(?P<val>{ORG})")
 def _im_in(m, ctx, sp, ts, sent):
     v = clean_value(m.group("val"))
     if v.lower() in ("fact", "love", "trouble", "debt", "charge", "love with"):
         return []
     return [Candidate("SELF", "lives_in", v, 0.7, "im_in")]
+
+
+@pattern("lives_in_informal", r"\b(?:i\s+(?:live|reside|am based)\s+in|i'?m\s+based\s+in)\s+(?P<val>[a-z][a-z]{2,24})(?=[\s,.!?]|$)")
+def _lives_in_informal(m, ctx, sp, ts, sent):
+    v = clean_value(m.group("val"))
+    if v.lower() in _LOC_STOP:
+        return []
+    return [Candidate("SELF", "lives_in", v.title(), 0.6, "lives_in_informal")]
+
+
+@pattern("moved_to_informal", r"\b(?:i|we)\s+(?:moved|relocated)\s+to\s+(?P<val>[a-z][a-z]{2,24})(?=[\s,.!?]|$)")
+def _moved_to_informal(m, ctx, sp, ts, sent):
+    v = clean_value(m.group("val"))
+    if v.lower() in _LOC_STOP:
+        return []
+    vf = date_in(sent, ts)
+    return [Candidate("SELF", "moved_to", v.title(), 0.75, "moved_to_informal", valid_from=vf)]
 
 
 @pattern("moved_from_to", rf"\b(?:i|we)\s+(?:moved|relocated)\s+from\s+(?P<origin>{ORG})\s+to\s+(?P<val>{ORG})")
