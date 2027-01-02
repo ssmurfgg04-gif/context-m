@@ -694,7 +694,16 @@ class Memory:
         """
         user_id = user_id or self.config.default_user_id
         ts = parse_ts(timestamp) if timestamp else None
-        result = self.reader.search(query, user_id=user_id, agent_id=agent_id,
+        q = query
+        ql = query.lower()
+        # Lightweight cross-lingual event synonym expansion (improves recall
+        # for non-English rendered notes without changing semantic intent).
+        _syn = [("conference", " conferencia conférence"), ("hackathon", " hackatón hackathon"),
+                ("marathon", " maratón marathon"), ("blog post", " blog publicación article")]
+        for needle, extra in _syn:
+            if needle in ql and extra.strip().split()[0] not in ql:
+                q += extra
+        result = self.reader.search(q, user_id=user_id, agent_id=agent_id,
                                     run_id=run_id, k=limit, ts=ts,
                                     branch=branch, kind=kind)
         hits = result.facts and self.prefetcher.note_hits(
