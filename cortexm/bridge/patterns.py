@@ -142,6 +142,29 @@ def _called(m, ctx, sp, ts, sent):
     return [Candidate(target, rel, v, 0.9, "called")]
 
 
+_NAME_STOP = ROLE_BLOCK | {"a","an","the","from","in","at","on","to","for","and","but","so","just","not","really","very","here","there","back","home","work","working","based","living","moving","done","fine","good","bad","ok","okay"}
+
+
+@pattern("name_informal", r"\b(?:hey\s+)?(?:i[' ]?m|im|i am)\s+(?P<val>[a-z]{2,20}(?:\s+[a-z]{2,20}){1,2})(?=[\s,.!?]|$)")
+def _name_informal(m, ctx, sp, ts, sent):
+    v = clean_value(m.group("val"))
+    words = v.lower().split()
+    if len(words) < 2 or len(words) > 3:
+        return []
+    if any(w in _NAME_STOP for w in words):
+        return []
+    vt = " ".join(w.capitalize() for w in words)
+    return [Candidate("SELF", "name", vt, 0.65, "name_informal")]
+
+
+@pattern("name_es", r"\b(?:mi nombre es|mi nombre is|me llamo|soy)\s+(?P<val>[A-Z][a-zA-Z'-]+(?:\s+[A-Z][a-zA-Z'-]+){0,2})")
+def _name_es(m, ctx, sp, ts, sent):
+    v = clean_value(m.group("val"))
+    if v.lower() in ROLE_BLOCK:
+        return []
+    return [Candidate("SELF", "name", v, 0.9, "name_es")]
+
+
 # --- employment ------------------------------------------------------------
 WORK_AT = rf"(?P<val>{ORG})"
 @pattern("works_at",
@@ -182,6 +205,35 @@ def _now_at_org(m, ctx, sp, ts, sent):
 def _at_org(m, ctx, sp, ts, sent):
     v = clean_value(m.group("val"))
     return [Candidate("SELF", "works_at", v, 0.85, "at_org")]
+
+
+@pattern("works_at_informal", r"\b(?:i\s+)?(?:work|working|worked)\s+(?:at|for)\s+(?P<val>[a-z][a-z0-9&'.-]*(?:\s+[a-z0-9&'.-]+){0,3}?)(?=\s+as\b|\s+como\b|[,.!?]|$)")
+def _works_informal(m, ctx, sp, ts, sent):
+    v = clean_value(m.group("val"))
+    if len(v) < 2 or v.lower() in _LOC_STOP or v.lower() in {"a", "the", "home", "school"}:
+        return []
+    return [Candidate("SELF", "works_at", v.title() if v.islower() else v, 0.6, "works_at_informal")]
+
+
+@pattern("role_informal_after_org", r"\b(?:work|working|worked)\s+(?:at|for)\s+[a-z][a-z0-9&'.-]*(?:\s+[a-z0-9&'.-]+){0,3}?\s+(?:as|como)\s+(?:an?\s+)?(?P<val>[a-z][a-z /-]{2,40}?)(?=[,.!?]|$)")
+def _role_informal_after_org(m, ctx, sp, ts, sent):
+    v = clean_value(m.group("val"))
+    if len(v) < 2:
+        return []
+    return [Candidate("SELF", "role", v, 0.6, "role_informal_after_org")]
+
+
+@pattern("works_at_es", r"\b(?:trabajo|trabajé|trabajaba|estoy trabajando)\s+(?:como\s+(?P<role>[a-záéíóúñ /-]{2,40}?)\s+)?(?:en|para)\s+(?P<val>[A-Za-z][A-Za-z0-9&'.-]*(?:\s+[A-Za-z0-9&'.-]+){0,2}?)(?=\s+desde\b|\s+from\b|[,.!?]|$)")
+def _works_at_es(m, ctx, sp, ts, sent):
+    v = clean_value(m.group("val"))
+    out = [Candidate("SELF", "works_at", v, 0.85, "works_at_es")]
+    role = clean_value(m.group("role") or "")
+    if role:
+        out.append(Candidate("SELF", "role", role, 0.75, "works_at_es_role"))
+    vf = date_in(sent, ts)
+    if vf:
+        out[0] = Candidate("SELF", "works_at", v, 0.85, "works_at_es", valid_from=vf)
+    return out
 
 
 @pattern("left_org",
@@ -298,6 +350,22 @@ def _lives_in_informal(m, ctx, sp, ts, sent):
     if v.lower() in _LOC_STOP:
         return []
     return [Candidate("SELF", "lives_in", v.title(), 0.6, "lives_in_informal")]
+
+
+@pattern("lives_in_es", r"\b(?:vivo en|vivo actualmente en|estoy viviendo en|me mudé a|me mude a)\s+(?P<val>[A-Za-zÁÉÍÓÚÑáéíóúñ][A-Za-zÁÉÍÓÚÑáéíóúñ .'-]{1,40}?)(?=\s+y\b|[,.!?]|$)")
+def _lives_in_es(m, ctx, sp, ts, sent):
+    v = clean_value(m.group("val"))
+    rel = "moved_to" if "mud" in m.group(0).lower() else "lives_in"
+    vf = date_in(sent, ts) if rel == "moved_to" else None
+    return [Candidate("SELF", rel, v, 0.85, "lives_in_es", valid_from=vf)]
+
+
+@pattern("lives_in_bare_informal", r"^(?:live|living|based)\s+in\s+(?P<val>[a-z][a-z]{2,24})(?=[\s,.!?]|$)")
+def _lives_in_bare_informal(m, ctx, sp, ts, sent):
+    v = clean_value(m.group("val"))
+    if v.lower() in _LOC_STOP:
+        return []
+    return [Candidate("SELF", "lives_in", v.title(), 0.55, "lives_in_bare_informal")]
 
 
 @pattern("moved_to_informal", r"\b(?:i|we)\s+(?:moved|relocated)\s+to\s+(?P<val>[a-z][a-z]{2,24})(?=[\s,.!?]|$)")
@@ -474,6 +542,20 @@ def _birthday(m, ctx, sp, ts, sent):
     return [Candidate("SELF", "birthday", v, 0.9, "birthday")]
 
 
+@pattern("birthday_informal", r"\b(?:bday|birthday)\s*(?:is\s*|:)?\s*(?P<val>[a-zA-Z]{3,12}\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?)")
+def _birthday_informal(m, ctx, sp, ts, sent):
+    v = clean_value(m.group("val"))
+    if len(v) < 4:
+        return []
+    return [Candidate("SELF", "birthday", v, 0.65, "birthday_informal")]
+
+
+@pattern("birthday_es", r"\b(?:mi cumpleaños es(?: el)?|cumplo años el)\s+(?P<val>[^,.!?]{3,40})")
+def _birthday_es(m, ctx, sp, ts, sent):
+    v = clean_value(m.group("val"))
+    return [Candidate("SELF", "birthday", v, 0.85, "birthday_es")]
+
+
 @pattern("age", r"\bi'?m\s+(\d{1,2})\s+years?\s+old")
 def _age(m, ctx, sp, ts, sent):
     return [Candidate("SELF", "age", m.group(1), 0.9, "age")]
@@ -489,6 +571,15 @@ def _family(m, ctx, sp, ts, sent):
 def _family2(m, ctx, sp, ts, sent):
     rel = FAMILY_MAP.get(m.group("rel").lower(), "friend")
     return [Candidate("SELF", rel, clean_value(m.group("val")), 0.88, "family2")]
+
+
+@pattern("family_es", r"\b(?:tengo\s+(?:un|una)\s+(?P<rel>hermana|hermano|madre|mamá|padre|papá|esposa|esposo|pareja|hija|hijo|prima|primo)\s+(?:que se llama|llamada|llamado)\s+(?P<val>[A-Z][a-zA-Z'-]+(?:\s+[A-Z][a-zA-Z'-]+){0,2})|mi\s+(?P<rel2>hermana|hermano|madre|mamá|padre|papá|esposa|esposo|pareja|hija|hijo|prima|primo)\s+se\s+llama\s+(?P<val2>[A-Z][a-zA-Z'-]+(?:\s+[A-Z][a-zA-Z'-]+){0,2}))")
+def _family_es(m, ctx, sp, ts, sent):
+    rel_raw = (m.group("rel") or m.group("rel2") or "").lower()
+    fam = {"hermana":"sibling","hermano":"sibling","madre":"parent","mamá":"parent","padre":"parent","papá":"parent","esposa":"spouse","esposo":"spouse","pareja":"partner","hija":"child","hijo":"child","prima":"cousin","primo":"cousin"}
+    rel = fam.get(rel_raw, "friend")
+    v = clean_value(m.group("val") or m.group("val2") or "")
+    return [Candidate("SELF", rel, v, 0.85, "family_es")]
 
 
 @pattern("is_my", rf"\b(?P<val>{NAME})\s+is\s+my\s+(?P<rel>sister|brother|mother|mom|father|dad|wife|husband|partner|friend|colleague|teammate|cousin|manager|boss)")
