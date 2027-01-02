@@ -1116,6 +1116,39 @@ class MemoryReader:
                     candidates[fid] += 0.05 * w
                     prefetch_boosted.add(fid)
 
+        # deterministic relation fanout (set-completeness / instruction surfacing)
+        try:
+            hinted = {r for _, rs in getattr(plan, "relation_hints", []) for r in (rs or [])}
+            ql = (query or "").lower()
+            if ("instruction" in hinted) or any(w in ql for w in ("instruction","instructions","respond","response","responses","brief","concise")):
+                for f in self.store.query_facts(relation="instruction", user_id=user_id, limit=12):
+                    if f.id not in candidates:
+                        candidates[f.id] = 0.35
+                    else:
+                        candidates[f.id] += 0.15
+            if plan.intent in ("list", "temporal") or any(w in ql for w in ("all projects","projects","worked on","jobs","places lived","companies")):
+                rels = []
+                if any(w in ql for w in ("project","projects","worked on","built","shipped")):
+                    rels += ["works_on","completed"]
+                if any(w in ql for w in ("job","jobs","worked","companies","employer")):
+                    rels += ["works_at","joined","left","role"]
+                if any(w in ql for w in ("live","lived","moved","cities","places")):
+                    rels += ["lives_in","moved_to"]
+                if not rels and "works_on" in hinted:
+                    rels = ["works_on","completed"]
+                seen=set()
+                for rel in rels:
+                    if rel in seen: continue
+                    seen.add(rel)
+                    subj = scope[0] if scope and len(scope)==1 else None
+                    rows = self.store.query_facts(subject=subj, relation=rel, user_id=user_id, limit=40)
+                    for f in rows:
+                        if f.is_active is False: continue
+                        candidates.setdefault(f.id, 0.25)
+                        candidates[f.id] += 0.1
+        except Exception:
+            pass
+
         # expansion: contradiction chains + temporal neighbors + hops.
         # Tie-break on fact CONTENT, never on ids: ids are uuid4 (random per
         # process), so id-based ties would shuffle results across runs.
