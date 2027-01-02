@@ -472,6 +472,7 @@ def _family2(m, ctx, sp, ts, sent):
 
 
 @pattern("is_my", rf"\b(?P<val>{NAME})\s+is\s+my\s+(?P<rel>sister|brother|mother|mom|father|dad|wife|husband|partner|friend|colleague|teammate|cousin|manager|boss)")
+@pattern("name_is_my_possessive", rf"\b(?P<val>{NAME})'s\s+my\s+(?P<rel>sister|brother|mother|mom|father|dad|wife|husband|partner|friend|colleague|teammate|cousin|manager|boss)")
 def _is_my(m, ctx, sp, ts, sent):
     rel = IS_MY_MAP.get(m.group("rel").lower(), "friend")
     return [Candidate("SELF", rel, clean_value(m.group("val")), 0.88, "is_my")]
