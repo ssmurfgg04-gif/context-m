@@ -161,6 +161,8 @@ RELATION_HINTS = [
     (re.compile(r"\b(nickname|alias|called|go by|full name|real name)\b", re.I),
      ["alias", "name"]),
     (re.compile(r"\b(goal|plan\w*|want to|hope)\b", re.I), ["goal"]),
+    (re.compile(r"\b(manager|boss|reports to|lead)\b", re.I), ["reports_to", "manages"]),
+    (re.compile(r"\b(team|squad|group)\b", re.I), ["member_of", "manages", "uses"]),
     (re.compile(r"\b(instruction|instructions|always|never|respond|responses|reply|replies|format|signature|guideline|brief|concise|tone)\b", re.I),
      ["instruction", "preference"]),
 ]
